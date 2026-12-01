@@ -1,41 +1,30 @@
 package lopez.villanueva.data.api
 
 import android.content.Context
-import android.net.Uri
 import com.android.volley.Request
 import com.android.volley.RequestQueue
 import com.android.volley.VolleyError
 import com.android.volley.toolbox.StringRequest
 import com.android.volley.toolbox.Volley
-import lopez.villanueva.data.serialization.AppJson
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.SerializationStrategy
-import kotlinx.serialization.encodeToString
+import lopez.villanueva.data.serialization.AppJson
 import kotlinx.serialization.json.Json
 import java.nio.charset.StandardCharsets
-import androidx.core.net.toUri
 
 class ApiClient(
     context: Context,
-    baseUrl: String,
+    baseUrl: String = ApiConfigStore(context).getApiBaseUrl()
+        ?: error("Configure the API base URL before creating the API client."),
     private val accessTokenProvider: () -> String? = { null },
+    private val authorizationHeaderProvider: () -> String? = { null },
     private val json: Json = AppJson.format,
 ) {
     private val requestQueue: RequestQueue = Volley.newRequestQueue(context.applicationContext)
-    private val normalizedBaseUrl = baseUrl.trimEnd('/')
-
-    init {
-        val parsedBaseUrl = normalizedBaseUrl.toUri()
-        require(
-            parsedBaseUrl.scheme.equals("https", ignoreCase = true) &&
-                !parsedBaseUrl.host.isNullOrBlank() &&
-                parsedBaseUrl.query == null &&
-                parsedBaseUrl.fragment == null,
-        ) {
-            "The API base URL must be an HTTPS URL with a host and no query or fragment."
-        }
-    }
+    private val normalizedBaseUrl = ApiConfigStore.validateApiBaseUrl(baseUrl)
 
     fun <T> get(
         endpoint: String,
@@ -97,8 +86,55 @@ class ApiClient(
         callback = callback,
     )
 
+    suspend fun <T> getAwait(
+        endpoint: String,
+        responseSerializer: DeserializationStrategy<T>,
+        tag: Any? = null,
+    ): ApiResult<T> = awaitRequest { callback ->
+        get(endpoint, responseSerializer, tag, callback)
+    }
+
+    suspend fun <Body, Response> postAwait(
+        endpoint: String,
+        body: Body,
+        bodySerializer: SerializationStrategy<Body>,
+        responseSerializer: DeserializationStrategy<Response>,
+        tag: Any? = null,
+    ): ApiResult<Response> = awaitRequest { callback ->
+        post(endpoint, body, bodySerializer, responseSerializer, tag, callback)
+    }
+
+    suspend fun <Body, Response> putAwait(
+        endpoint: String,
+        body: Body,
+        bodySerializer: SerializationStrategy<Body>,
+        responseSerializer: DeserializationStrategy<Response>,
+        tag: Any? = null,
+    ): ApiResult<Response> = awaitRequest { callback ->
+        put(endpoint, body, bodySerializer, responseSerializer, tag, callback)
+    }
+
+    suspend fun <T> deleteAwait(
+        endpoint: String,
+        responseSerializer: DeserializationStrategy<T>,
+        tag: Any? = null,
+    ): ApiResult<T> = awaitRequest { callback ->
+        delete(endpoint, responseSerializer, tag, callback)
+    }
+
     fun cancelAll(tag: Any) {
         requestQueue.cancelAll(tag)
+    }
+
+    private suspend fun <T> awaitRequest(
+        register: ((ApiResult<T>) -> Unit) -> Request<*>,
+    ): ApiResult<T> {
+        val response = CompletableDeferred<ApiResult<T>>()
+        val request = register { result -> response.complete(result) }
+        response.invokeOnCompletion { cause ->
+            if (cause is CancellationException) request.cancel()
+        }
+        return response.await()
     }
 
     private fun <T> execute(
@@ -129,9 +165,12 @@ class ApiClient(
         ) {
             override fun getHeaders(): MutableMap<String, String> {
                 val headers = mutableMapOf("Accept" to "application/json")
-                accessTokenProvider()
+                authorizationHeaderProvider()
                     ?.takeIf(String::isNotBlank)
-                    ?.let { token -> headers["Authorization"] = "Bearer $token" }
+                    ?.let { authorization -> headers["Authorization"] = authorization }
+                    ?: accessTokenProvider()
+                        ?.takeIf(String::isNotBlank)
+                        ?.let { token -> headers["Authorization"] = "Bearer $token" }
                 return headers
             }
 

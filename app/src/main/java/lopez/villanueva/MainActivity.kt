@@ -6,10 +6,18 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import lopez.villanueva.components.AppSnackbarHost
+import lopez.villanueva.data.api.ApiConfigStore
 import lopez.villanueva.navigation.AppRoute
 import lopez.villanueva.navigation.AppRouter
 import lopez.villanueva.navigation.AppRouterHost
+import lopez.villanueva.presentation.AppViewModel
 import lopez.villanueva.ui.theme.MyApplicationTheme
 
 class MainActivity : ComponentActivity() {
@@ -17,7 +25,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MyApplicationTheme(dynamicColor = true) {
+            MyApplicationTheme(dynamicColor = false) {
                 App()
             }
         }
@@ -26,11 +34,44 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App() {
-    val router = remember { AppRouter(initialRoute = AppRoute.Login) }
+    AppSnackbarHost { AppContent() }
+}
+
+@Composable
+private fun AppContent() {
+    val context = LocalContext.current.applicationContext
+    val viewModel: AppViewModel = viewModel()
+    val uiState by viewModel.uiState.collectAsState()
+    val apiConfigStore = remember(context) { ApiConfigStore(context) }
+    val initialRoute = remember(apiConfigStore) {
+        apiConfigStore.getApiBaseUrl()?.let { AppRoute.Login }
+            ?: AppRoute.ApiConfiguration(returnRoute = AppRoute.Login)
+    }
+    val router = remember(initialRoute) { AppRouter(initialRoute = initialRoute) }
+
+    LaunchedEffect(uiState.currentUser) {
+        if (uiState.currentUser != null && router.currentRoute == AppRoute.Login) {
+            router.replace(AppRoute.Dashboard)
+        }
+    }
 
     BackHandler(enabled = router.canPop) {
         router.popBackStack()
     }
 
-    AppRouterHost(router = router)
+    AppRouterHost(
+        router = router,
+        onLogin = viewModel::login,
+        isLoginLoading = uiState.isAuthenticating,
+        currentUser = uiState.currentUser,
+        tickets = uiState.tickets,
+        isDashboardLoading = uiState.isTicketsLoading,
+        areTicketsLoading = uiState.isTicketsLoading,
+        notificationsEnabled = uiState.notificationsEnabled,
+        onNotificationsChanged = viewModel::setNotificationsEnabled,
+        onLogout = {
+            viewModel.logout()
+            router.replace(AppRoute.Login)
+        },
+    )
 }

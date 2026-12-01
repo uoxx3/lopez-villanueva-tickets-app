@@ -28,9 +28,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun AppSwitchRow(
     title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    subtitle: String = "",
+    checked: Boolean = false,
+    onCheckedChange: (Boolean) -> Unit = {},
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),

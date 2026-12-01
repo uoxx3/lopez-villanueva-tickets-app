@@ -3,9 +3,13 @@ package lopez.villanueva.features.tickets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import lopez.villanueva.components.AppBackButton
 import lopez.villanueva.components.AppPrimaryButton
 import lopez.villanueva.components.AppTextField
 import lopez.villanueva.components.AppTextInputType
@@ -26,15 +31,23 @@ fun CreateTicketScreen(onBack: () -> Unit, onCreated: () -> Unit) {
     var priority by rememberSaveable { mutableStateOf("Media") }
     var formSubmitted by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         AppTopBar(
             title = "Nuevo ticket",
             navigationIcon = {
-                TextButton(onClick = onBack) { Text("< Atrás") }
+                AppBackButton(onClick = onBack)
             },
         )
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier
+                .weight(1f)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AppTextField(
@@ -46,7 +59,7 @@ fun CreateTicketScreen(onBack: () -> Unit, onCreated: () -> Unit) {
                 required = true,
                 showErrors = formSubmitted,
             )
-            Text("Prioridad")
+            Text("Prioridad", color = MaterialTheme.colorScheme.onBackground)
             AppSegmentedControl(
                 options = listOf("Baja", "Media", "Alta"),
                 selectedOption = priority,

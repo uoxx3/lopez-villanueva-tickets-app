@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -34,15 +34,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import lopez.villanueva.components.AppCheckbox
 import lopez.villanueva.components.AppPrimaryButton
 import lopez.villanueva.components.AppTextField
 import lopez.villanueva.components.AppTextInputType
 
 @Composable
-fun LoginScreen(onLogin: () -> Unit) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+fun LoginScreen(
+    onLogin: (username: String, password: String, rememberForNotifications: Boolean) -> Unit,
+    isLoading: Boolean = false,
+    onCreateUser: () -> Unit = {},
+    onLostPassword: () -> Unit = {},
+) {
+    var email by rememberSaveable { mutableStateOf("panchopistolas@hotmail.com") }
+    var password by rememberSaveable { mutableStateOf("1234") }
     var formSubmitted by rememberSaveable { mutableStateOf(false) }
+    var rememberForNotifications by rememberSaveable { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -62,11 +69,17 @@ fun LoginScreen(onLogin: () -> Unit) {
                     .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("T", color = MaterialTheme.colorScheme.onPrimary, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "T",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
 
             Text(
                 text = "Bienvenido",
+                color = MaterialTheme.colorScheme.onPrimary,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -89,11 +102,9 @@ fun LoginScreen(onLogin: () -> Unit) {
                     AppTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = "Correo electrónico",
-                        leadingIcon = {
-                            Icon(Icons.Outlined.Email, contentDescription = null)
-                        },
-                        inputType = AppTextInputType.Email,
+                        label = "Usuario / Correo electrónico",
+                        leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                        inputType = AppTextInputType.Text,
                         required = true,
                         showErrors = formSubmitted,
                     )
@@ -101,35 +112,43 @@ fun LoginScreen(onLogin: () -> Unit) {
                         value = password,
                         onValueChange = { password = it },
                         label = "Contraseña",
-                        leadingIcon = {
-                            Icon(Icons.Outlined.Lock, contentDescription = null)
-                        },
+                        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
                         trailingIcon = null,
                         isPassword = true,
                         inputType = AppTextInputType.Password,
                         required = true,
                         showErrors = formSubmitted,
                     )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        AppCheckbox(
+                            label = "Recordarme",
+                            checked = rememberForNotifications,
+                            onCheckedChange = { rememberForNotifications = it },
+                        )
+                    }
+                    AppPrimaryButton(
+                        text = if (isLoading) "Conectando…" else "Iniciar sesión",
+                        enabled = !isLoading,
+                        onClick = {
+                            formSubmitted = true
+                            if (email.isNotBlank() && password.isNotBlank()) {
+                                onLogin(email.trim(), password, rememberForNotifications)
+                            }
+                        },
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.Center,
                     ) {
-                        TextButton(onClick = {}) {
+                        TextButton(onClick = onLostPassword) {
                             Text("¿Olvidaste tu contraseña?")
                         }
                     }
-                    AppPrimaryButton(
-                        text = "Iniciar sesión",
-                        onClick = {
-                            formSubmitted = true
-                            if (email.isNotBlank() && password.isNotBlank()) onLogin()
-                        },
-                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(2.dp))
-            TextButton(onClick = {}) {
+            TextButton(onClick = onCreateUser) {
                 Text("¿No tienes cuenta? Crear una")
             }
         }

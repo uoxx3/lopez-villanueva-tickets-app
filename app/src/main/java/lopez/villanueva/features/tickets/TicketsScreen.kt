@@ -24,32 +24,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import lopez.villanueva.components.AppTopBar
 import lopez.villanueva.components.AppFilterChip
 import lopez.villanueva.components.AppSegmentedControl
-
-private data class Ticket(val id: String, val title: String, val status: String, val priority: String)
+import lopez.villanueva.components.AppTopBar
+import lopez.villanueva.components.TicketListSkeleton
+import lopez.villanueva.data.api.ZammadTicket
 
 @Composable
-fun TicketsScreen(onCreateTicket: () -> Unit) {
+fun TicketsScreen(
+    onCreateTicket: () -> Unit,
+    tickets: List<ZammadTicket>,
+    isLoading: Boolean = false,
+) {
     var selectedView by rememberSaveable { mutableStateOf("Lista") }
     var selectedFilter by rememberSaveable { mutableStateOf("Todos") }
-    val tickets = listOf(
-        Ticket("TKT-1042", "Error al iniciar sesión", "Abierto", "Alta"),
-        Ticket("TKT-1041", "Solicitud de acceso", "En progreso", "Media"),
-        Ticket("TKT-1038", "Actualizar perfil", "Resuelto", "Baja"),
-        Ticket("TKT-1035", "Facturación duplicada", "Abierto", "Alta"),
-    )
-    val filteredTickets = when (selectedFilter) {
-        "Abierto" -> tickets.filter { it.status == "Abierto" }
-        "Resuelto" -> tickets.filter { it.status == "Resuelto" }
-        else -> tickets
-    }.let { visibleTickets ->
-        if (selectedView == "Estado") {
-            visibleTickets.sortedBy { it.status }
-        } else {
-            visibleTickets
+    val filteredTickets = tickets.filter { ticket ->
+        when (selectedFilter) {
+            "Abierto" -> !ticket.isClosed()
+            "Resuelto" -> ticket.isClosed()
+            else -> true
         }
+    }.let { visibleTickets ->
+        if (selectedView == "Estado") visibleTickets.sortedBy { it.state.orEmpty() } else visibleTickets
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -74,36 +70,66 @@ fun TicketsScreen(onCreateTicket: () -> Unit) {
                 )
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("${filteredTickets.size} solicitudes", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = onCreateTicket) { Text("Nuevo") }
-        }
-        LazyColumn(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(filteredTickets) { ticket ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        if (isLoading) {
+            TicketListSkeleton(modifier = Modifier.weight(1f))
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${filteredTickets.size} solicitudes", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = onCreateTicket) { Text("Nuevo") }
+            }
+            if (filteredTickets.isEmpty()) {
+                Text(
+                    text = "No hay tickets para mostrar.",
+                    modifier = Modifier.padding(20.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(ticket.id, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(ticket.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AssistChip(onClick = {}, label = { Text(ticket.status) })
-                            AssistChip(onClick = {}, label = { Text(ticket.priority) })
+                    items(filteredTickets, key = { it.id }) { ticket ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    ticket.number ?: "#${ticket.id}",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    ticket.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AssistChip(onClick = {}, label = { Text(ticket.state ?: "Sin estado") })
+                                    AssistChip(onClick = {}, label = { Text(ticket.priority ?: "Sin prioridad") })
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+private fun ZammadTicket.isClosed(): Boolean {
+    val normalizedState = state?.lowercase().orEmpty()
+    return normalizedState.contains("closed") || normalizedState.contains("resolved") ||
+        normalizedState.contains("cerrad") || normalizedState.contains("resuelt")
 }

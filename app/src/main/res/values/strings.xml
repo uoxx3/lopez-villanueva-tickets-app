@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">My Application</string>
+    <string name="login_success">Sesión iniciada correctamente.</string>
+    <string name="login_failed">No se pudo iniciar sesión: %1$s</string>
+    <string name="login_invalid_input">Revisa el usuario y la contraseña.</string>
+    <string name="api_configuration_missing">Configura el servidor de Zammad antes de continuar.</string>
+    <string name="api_configuration_invalid">La configuración del servidor no es válida: %1$s</string>
+    <string name="tickets_load_failed">No se pudieron cargar los tickets: %1$s</string>
+    <string name="credentials_storage_error">No se pudieron guardar las credenciales para notificaciones: %1$s</string>
+    <string name="credentials_storage_security_error">No se pudieron guardar las credenciales cifradas.</string>
+    <string name="credentials_storage_serialization_error">No se pudieron guardar las credenciales de forma segura.</string>
+    <string name="credentials_clear_error">No se pudo borrar la sesión guardada: %1$s</string>
+    <string name="saved_session_read_error">No se pudo leer la sesión guardada: %1$s</string>
+    <string name="saved_session_security_error">No se pudo abrir la sesión guardada de forma segura.</string>
+    <string name="saved_session_corrupt">La sesión guardada está dañada. Inicia sesión nuevamente.</string>
+    <string name="notifications_saved_credentials_required">Inicia sesión y activa Recordarme para habilitar avisos periódicos.</string>
+    <string name="notifications_permission_required">Se necesita permiso para mostrar notificaciones.</string>
+    <string name="notification_channel_name">Actualizaciones de tickets</string>
+    <string name="notification_new_ticket_title">Nuevo ticket %1$s</string>
+    <string name="notification_updated_ticket_title">Ticket actualizado %1$s</string>
+    <string name="notification_session_expired_title">Sesión de Zammad vencida</string>
+    <string name="notification_session_expired_text">Inicia sesión de nuevo para reanudar las notificaciones.</string>
 </resources>
