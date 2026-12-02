@@ -4,12 +4,15 @@ import java.net.URLEncoder
 
 object ZammadRoutes {
     const val CURRENT_USER = "users/me"
+    const val USER_ACCESS_TOKEN = "user_access_token"
     const val USERS = "users"
     const val TICKETS = "tickets"
     const val TICKET_ARTICLES = "ticket_articles"
     const val TICKET_PRIORITIES = "ticket_priorities"
     const val TICKET_STATES = "ticket_states"
     const val GROUPS = "groups"
+
+    fun userAccessToken(tokenId: Long): String = "$USER_ACCESS_TOKEN/${tokenId.requireValidId()}"
 
     fun ticket(ticketId: Long): String = "$TICKETS/${ticketId.requireValidId()}"
 

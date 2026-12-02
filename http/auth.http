@@ -1,0 +1,165 @@
+### Zammad API request checks
+# Set apiAuthBasic to Base64(username:password) only for the token-creation request.
+# Basic is not encrypted; use HTTPS and never commit real credentials or tokens.
+# The API token is captured from the response and used as a Bearer token below.
+@apiBaseUrl = http://localhost:8080/api/v1
+@apiToken = ccRR0WYCMsr24YjIn5gefI-s3lnYUPfRAtfef_0d4eZ_6thMlUsO8VXGNNBZFXtN
+@apiAuthBasic = ccRR0WYCMsr24YjIn5gefI-s3lnYUPfRAtfef_0d4eZ_6thMlUsO8VXGNNBZFXtN
+@ticketId = 1
+
+### Create API access token (Basic is used for this request only)
+POST {{apiBaseUrl}}/user_access_token
+Accept: application/json
+Content-Type: application/json
+Authorization: Basic {{apiAuthBasic}}
+
+{
+  "name": "Tickets Android HTTP test",
+  "permission": []
+}
+
+> {%
+client.test("POST /user_access_token returns an access token", function () {
+    client.assert(response.status === 200, "Expected HTTP 200; verify credentials and API token access");
+    client.assert(typeof response.body.token === "string" && response.body.token.length > 0, "Expected response.token");
+    client.global.set("apiToken", response.body.token);
+});
+%}
+
+### Verify authentication and inspect current-user model
+GET {{apiBaseUrl}}/users/me
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
+> {%
+client.test("GET /users/me returns a Zammad user", function () {
+    client.assert(response.status === 200, "Expected HTTP 200; check apiBaseUrl and apiToken");
+    client.assert(typeof response.body === "object" && !Array.isArray(response.body), "Expected a user object");
+    client.assert(typeof response.body.id === "number", "Expected user.id");
+    client.assert(typeof response.body.login === "string", "Expected user.login");
+});
+%}
+
+### List tickets (first page)
+GET {{apiBaseUrl}}/tickets?page=1&per_page=25
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
+> {%
+client.test("GET /tickets returns ticket models", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected an array of tickets");
+    if (response.body.length > 0) {
+        const ticket = response.body[0];
+        client.assert(typeof ticket.id === "number", "Expected ticket.id");
+        client.assert(typeof ticket.title === "string", "Expected ticket.title");
+        client.assert(typeof ticket.state_id === "number", "Expected ticket.state_id");
+        client.assert(typeof ticket.priority_id === "number", "Expected ticket.priority_id");
+    }
+});
+%}
+
+### Search tickets
+GET {{apiBaseUrl}}/tickets/search?query=login
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
+> {%
+client.test("GET /tickets/search returns ticket models", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected an array of tickets");
+});
+%}
+
+### Get ticket details
+GET {{apiBaseUrl}}/tickets/{{ticketId}}
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
+> {%
+client.test("GET /tickets/{id} returns a ticket model", function () {
+    client.assert(response.status === 200, "Expected HTTP 200; set ticketId to an accessible ticket");
+    client.assert(typeof response.body === "object" && !Array.isArray(response.body), "Expected a ticket object");
+    client.assert(typeof response.body.id === "number", "Expected ticket.id");
+    client.assert(typeof response.body.title === "string", "Expected ticket.title");
+});
+%}
+
+### Get articles for a ticket
+GET {{apiBaseUrl}}/ticket_articles/by_ticket/{{ticketId}}
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
+> {%
+client.test("GET /ticket_articles/by_ticket/{id} returns article models", function () {
+    client.assert(response.status === 200, "Expected HTTP 200; set ticketId to an accessible ticket");
+    client.assert(Array.isArray(response.body), "Expected an array of ticket articles");
+    if (response.body.length > 0) {
+        const article = response.body[0];
+        client.assert(typeof article.id === "number", "Expected article.id");
+        client.assert(typeof article.ticket_id === "number", "Expected article.ticket_id");
+        client.assert(typeof article.body === "string", "Expected article.body");
+    }
+});
+%}
+
+### List groups
+GET {{apiBaseUrl}}/groups
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
+> {%
+client.test("GET /groups returns group models", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected an array of groups");
+    if (response.body.length > 0) {
+        client.assert(typeof response.body[0].id === "number", "Expected group.id");
+        client.assert(typeof response.body[0].name === "string", "Expected group.name");
+    }
+});
+%}
+
+### List ticket priorities
+GET {{apiBaseUrl}}/ticket_priorities
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
+> {%
+client.test("GET /ticket_priorities returns priority models", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected an array of priorities");
+    if (response.body.length > 0) {
+        client.assert(typeof response.body[0].id === "number", "Expected priority.id");
+        client.assert(typeof response.body[0].name === "string", "Expected priority.name");
+    }
+});
+%}
+
+### List ticket states
+GET {{apiBaseUrl}}/ticket_states
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
+> {%
+client.test("GET /ticket_states returns state models", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected an array of states");
+    if (response.body.length > 0) {
+        client.assert(typeof response.body[0].id === "number", "Expected state.id");
+        client.assert(typeof response.body[0].name === "string", "Expected state.name");
+    }
+});
+%}
+
+### Create state for project
+POST {{apiBaseUrl}}/ticket_states
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{apiToken}}
+
+{
+  "name": "in progress",
+  "state_type_id": 2,
+  "ignore_escalation": true,
+  "active": true
+}

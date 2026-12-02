@@ -8,8 +8,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import lopez.villanueva.components.AppSnackbarHost
@@ -55,6 +55,14 @@ private fun AppContent() {
         }
     }
 
+    LaunchedEffect(router.currentRoute) {
+        when (val route = router.currentRoute) {
+            AppRoute.CreateTicket -> viewModel.loadCreateOptions()
+            is AppRoute.TicketDetail -> viewModel.loadTicketDetail(route.ticketId)
+            else -> Unit
+        }
+    }
+
     BackHandler(enabled = router.canPop) {
         router.popBackStack()
     }
@@ -65,13 +73,35 @@ private fun AppContent() {
         isLoginLoading = uiState.isAuthenticating,
         currentUser = uiState.currentUser,
         tickets = uiState.tickets,
+        selectedTicket = uiState.selectedTicket,
+        ticketArticles = uiState.ticketArticles,
+        isTicketDetailLoading = uiState.isTicketDetailLoading,
+        isUpdatingTicket = uiState.isUpdatingTicket,
+        isSendingTicketReply = uiState.isSendingTicketReply,
+        onUpdateTicketState = viewModel::updateTicketState,
+        onSendTicketReply = { ticketId, body, onSent ->
+            viewModel.sendTicketReply(ticketId, body, onSent)
+        },
+        groups = uiState.groups,
+        priorities = uiState.priorities,
+        states = uiState.states,
+        dashboardStateIds = uiState.dashboardStateIds,
+        onDashboardStateIdsChanged = viewModel::setDashboardStateIds,
         isDashboardLoading = uiState.isTicketsLoading,
+        isDashboardRefreshing = uiState.isTicketsRefreshing,
+        onRefreshDashboard = viewModel::refreshTickets,
         areTicketsLoading = uiState.isTicketsLoading,
+        isCreateOptionsLoading = uiState.isCreateOptionsLoading,
+        isCreateOptionsRefreshing = uiState.isCreateOptionsRefreshing,
+        onRefreshCreateOptions = viewModel::refreshCreateOptions,
+        isCreatingTicket = uiState.isCreatingTicket,
+        onSubmitTicket = { request ->
+            viewModel.createTicket(request) { router.popBackStack() }
+        },
         notificationsEnabled = uiState.notificationsEnabled,
         onNotificationsChanged = viewModel::setNotificationsEnabled,
         onLogout = {
-            viewModel.logout()
-            router.replace(AppRoute.Login)
+            viewModel.logout { router.replace(AppRoute.Login) }
         },
     )
 }

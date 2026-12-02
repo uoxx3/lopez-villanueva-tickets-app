@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,8 +47,8 @@ fun LoginScreen(
     onCreateUser: () -> Unit = {},
     onLostPassword: () -> Unit = {},
 ) {
-    var email by rememberSaveable { mutableStateOf("panchopistolas@hotmail.com") }
-    var password by rememberSaveable { mutableStateOf("1234") }
+    var email by rememberSaveable { mutableStateOf("haloleyendee@gmail.com") }
+    var password by remember { mutableStateOf("AA123456aa") }
     var formSubmitted by rememberSaveable { mutableStateOf(false) }
     var rememberForNotifications by rememberSaveable { mutableStateOf(false) }
 

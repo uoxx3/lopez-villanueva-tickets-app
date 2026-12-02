@@ -8,4 +8,5 @@ sealed interface AppRoute {
     data object Settings : AppRoute
     data class ApiConfiguration(val returnRoute: AppRoute) : AppRoute
     data object CreateTicket : AppRoute
+    data class TicketDetail(val ticketId: Long) : AppRoute
 }

@@ -6,6 +6,53 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable
+data class ZammadAccessTokenCreateRequest(
+    val name: String,
+    val permission: List<String>,
+    @SerialName("expires_at") val expiresAt: String? = null,
+)
+
+object ZammadAccessTokenPolicy {
+    private val appPermissions = listOf(
+        "ticket",
+        "user_preferences",
+        "user_preferences.access_token",
+        "user_preferences.appearance",
+        "user_preferences.avatar",
+        "user_preferences.calendar",
+        "user_preferences.device",
+        "user_preferences.language",
+        "user_preferences.notifications",
+        "user_preferences.password",
+    )
+
+    fun appToken(name: String) = ZammadAccessTokenCreateRequest(
+        name = name,
+        permission = appPermissions,
+    )
+}
+
+@Serializable
+data class ZammadAccessTokenResponse(
+    val token: String,
+) {
+    init {
+        require(token.isNotBlank()) { "The Zammad access token cannot be blank." }
+    }
+}
+
+@Serializable
+data class ZammadAccessTokenListResponse(
+    val tokens: List<ZammadAccessTokenMetadata>,
+)
+
+@Serializable
+data class ZammadAccessTokenMetadata(
+    val id: Long,
+    val label: String,
+)
+
+@Serializable
 data class ZammadTicket(
     val id: Long,
     val title: String,

@@ -26,9 +26,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import lopez.villanueva.MainActivity
 import lopez.villanueva.R
+import lopez.villanueva.data.api.ApiConfigStore
 import lopez.villanueva.data.api.ApiResult
+import lopez.villanueva.data.api.ZammadAccessTokenPolicy
 import lopez.villanueva.data.api.ZammadApi
 import lopez.villanueva.data.session.EncryptedZammadCredentialsStore
+import lopez.villanueva.data.session.ZammadAccessTokenName
+import lopez.villanueva.data.session.ZammadLoginCredentials
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.util.concurrent.TimeUnit
@@ -45,12 +49,35 @@ class ZammadTicketNotificationWorker(
         }
 
         return try {
-            val credentials = withContext(Dispatchers.IO) {
-                EncryptedZammadCredentialsStore(context).load()
+            val credentialsStore = EncryptedZammadCredentialsStore(context)
+            val storedCredentials = withContext(Dispatchers.IO) {
+                credentialsStore.load()
             } ?: return Result.success()
+            val apiBaseUrl = storedCredentials.apiBaseUrl ?: ApiConfigStore(context).getApiBaseUrl()
+                ?: return Result.failure()
+            val credentials = if (!storedCredentials.accessToken.isNullOrBlank()) {
+                storedCredentials
+            } else {
+                val legacyPassword = storedCredentials.legacyPassword
+                    ?: return handleApiFailure(401)
+                val loginCredentials = ZammadLoginCredentials(storedCredentials.username, legacyPassword)
+                val tokenName = ZammadAccessTokenName.create()
+                val tokenResult = ZammadApi(
+                    context = context,
+                    baseUrl = apiBaseUrl,
+                    authorizationHeaderProvider = loginCredentials::basicAuthorizationHeader,
+                ).createAccessTokenAwait(ZammadAccessTokenPolicy.appToken(tokenName))
+                when (tokenResult) {
+                    is ApiResult.Success -> storedCredentials.withAccessToken(tokenResult.data.token, tokenName, apiBaseUrl).also { session ->
+                        withContext(Dispatchers.IO) { credentialsStore.save(session) }
+                    }
+                    is ApiResult.Failure -> return handleApiFailure(tokenResult.error.statusCode)
+                }
+            }
             val result = ZammadApi(
                 context = context,
-                authorizationHeaderProvider = credentials::authorizationHeader,
+                baseUrl = credentials.apiBaseUrl ?: apiBaseUrl,
+                authorizationHeaderProvider = credentials::bearerAuthorizationHeader,
             ).listTicketsAwait(perPage = MAX_TICKETS_PER_SYNC)
 
             when (result) {

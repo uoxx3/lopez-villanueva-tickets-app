@@ -4,7 +4,9 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import android.util.Log
 import androidx.annotation.WorkerThread
+import androidx.collection.emptyObjectList
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.SerializationStrategy
@@ -177,7 +179,7 @@ class EncryptedJsonCache(context: Context) {
     private fun fileFor(key: String): File {
         require(key.isNotBlank()) { "Encrypted cache keys cannot be blank." }
         val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
-        val fileName = buildString(digest.size * 2) {
+        val fileName = buildString(digest.size) {
             digest.forEach { byte ->
                 val value = byte.toInt() and 0xff
                 append(HEX_DIGITS[value ushr 4])

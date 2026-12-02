@@ -18,7 +18,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import lopez.villanueva.data.api.ApiConfigStore
+import lopez.villanueva.data.api.ZammadGroup
 import lopez.villanueva.data.api.ZammadTicket
+import lopez.villanueva.data.api.ZammadTicketArticle
+import lopez.villanueva.data.api.ZammadTicketCreateRequest
+import lopez.villanueva.data.api.ZammadTicketPriority
+import lopez.villanueva.data.api.ZammadTicketState
 import lopez.villanueva.data.api.ZammadUser
 import lopez.villanueva.extensions.orElse
 import lopez.villanueva.features.auth.LoginScreen
@@ -27,6 +32,7 @@ import lopez.villanueva.features.profile.ProfileScreen
 import lopez.villanueva.features.settings.ApiConfigurationScreen
 import lopez.villanueva.features.settings.SettingsScreen
 import lopez.villanueva.features.tickets.CreateTicketScreen
+import lopez.villanueva.features.tickets.TicketDetailScreen
 import lopez.villanueva.features.tickets.TicketsScreen
 
 private val bottomDestinations = listOf(
@@ -42,12 +48,33 @@ fun AppRouterHost(
     isLoginLoading: Boolean,
     currentUser: ZammadUser?,
     tickets: List<ZammadTicket>,
+    selectedTicket: ZammadTicket?,
+    ticketArticles: List<ZammadTicketArticle>,
+    isTicketDetailLoading: Boolean,
+    isUpdatingTicket: Boolean,
+    isSendingTicketReply: Boolean,
+    onUpdateTicketState: (Long, String) -> Unit,
+    onSendTicketReply: (Long, String, () -> Unit) -> Unit,
+    groups: List<ZammadGroup>,
+    priorities: List<ZammadTicketPriority>,
+    states: List<ZammadTicketState>,
+    dashboardStateIds: Set<Long>?,
+    onDashboardStateIdsChanged: (Set<Long>) -> Unit,
     isDashboardLoading: Boolean,
+    isDashboardRefreshing: Boolean,
+    onRefreshDashboard: () -> Unit,
     areTicketsLoading: Boolean,
+    isCreateOptionsLoading: Boolean,
+    isCreateOptionsRefreshing: Boolean,
+    onRefreshCreateOptions: () -> Unit,
+    isCreatingTicket: Boolean,
+    onSubmitTicket: (ZammadTicketCreateRequest) -> Unit,
     notificationsEnabled: Boolean,
     onNotificationsChanged: (Boolean) -> Boolean,
     onLogout: () -> Unit,
 ) {
+    val stateNames = states.associate { it.id to it.name }
+    val priorityNames = priorities.associate { it.id to it.name }
     when (val route = router.currentRoute) {
         AppRoute.Login -> LoginScreen(
             onLogin = onLogin,
@@ -57,9 +84,15 @@ fun AppRouterHost(
         AppRoute.Dashboard -> AppShell(router = router, route = route) {
             DashboardScreen(
                 onCreateTicket = { router.navigate(AppRoute.CreateTicket) },
+                onTicketClick = { router.navigate(AppRoute.TicketDetail(it)) },
                 tickets = tickets,
                 currentUser = currentUser,
+                stateNames = stateNames,
+                priorityNames = priorityNames,
+                visibleStateIds = dashboardStateIds,
                 isLoading = isDashboardLoading,
+                isRefreshing = isDashboardRefreshing,
+                onRefresh = onRefreshDashboard,
             )
         }
 
@@ -67,7 +100,10 @@ fun AppRouterHost(
             TicketsScreen(
                 onCreateTicket = { router.navigate(AppRoute.CreateTicket) },
                 tickets = tickets,
+                stateNames = stateNames,
+                priorityNames = priorityNames,
                 isLoading = areTicketsLoading,
+                onTicketClick = { router.navigate(AppRoute.TicketDetail(it)) },
             )
         }
 
@@ -80,6 +116,9 @@ fun AppRouterHost(
             onLogout = onLogout,
             onNotificationsChanged = onNotificationsChanged,
             notificationsEnabled = notificationsEnabled,
+            states = states,
+            dashboardStateIds = dashboardStateIds,
+            onDashboardStateIdsChanged = onDashboardStateIdsChanged,
             onOpenApiConfiguration = {
                 router.navigate(AppRoute.ApiConfiguration(returnRoute = AppRoute.Settings))
             },
@@ -88,7 +127,7 @@ fun AppRouterHost(
         is AppRoute.ApiConfiguration -> ApiConfigurationScreen(
             initialBaseUrl = ApiConfigStore(LocalContext.current)
                 .getApiBaseUrl()
-                .orElse("http://localhost/api/v1"),
+                .orElse("http://10.5.50.45:8080/api/v1"),
             showBack = route.returnRoute != AppRoute.Login,
             onBack = { router.popBackStack() },
             onSaved = { router.replace(route.returnRoute) },
@@ -96,7 +135,31 @@ fun AppRouterHost(
 
         AppRoute.CreateTicket -> CreateTicketScreen(
             onBack = { router.popBackStack() },
-            onCreated = { router.popBackStack() },
+            onSubmit = onSubmitTicket,
+            currentUser = currentUser,
+            groups = groups,
+            priorities = priorities,
+            states = states,
+            isLoadingOptions = isCreateOptionsLoading,
+            isRefreshingOptions = isCreateOptionsRefreshing,
+            onRefreshOptions = onRefreshCreateOptions,
+            isCreating = isCreatingTicket,
+        )
+
+        is AppRoute.TicketDetail -> TicketDetailScreen(
+            onBack = { router.popBackStack() },
+            ticket = selectedTicket?.takeIf { it.id == route.ticketId }
+                ?: tickets.firstOrNull { it.id == route.ticketId },
+            articles = ticketArticles,
+            currentUser = currentUser,
+            states = states,
+            stateNames = stateNames,
+            priorityNames = priorityNames,
+            isLoading = isTicketDetailLoading,
+            isUpdatingTicket = isUpdatingTicket,
+            isSendingReply = isSendingTicketReply,
+            onUpdateState = onUpdateTicketState,
+            onSendReply = onSendTicketReply,
         )
     }
 }

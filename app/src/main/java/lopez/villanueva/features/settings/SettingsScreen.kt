@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import lopez.villanueva.R
@@ -34,6 +36,7 @@ import lopez.villanueva.components.AppSecondaryButton
 import lopez.villanueva.components.AppSnackbar
 import lopez.villanueva.components.AppSwitchRow
 import lopez.villanueva.components.AppTopBar
+import lopez.villanueva.data.api.ZammadTicketState
 
 @Composable
 fun SettingsScreen(
@@ -42,11 +45,18 @@ fun SettingsScreen(
     onOpenApiConfiguration: () -> Unit,
     notificationsEnabled: Boolean,
     onNotificationsChanged: (Boolean) -> Boolean,
+    states: List<ZammadTicketState>,
+    dashboardStateIds: Set<Long>?,
+    onDashboardStateIdsChanged: (Set<Long>) -> Unit,
 ) {
     val context = LocalContext.current
     val isDeveloperBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     var notifications by rememberSaveable { mutableStateOf(notificationsEnabled) }
     var darkMode by rememberSaveable { mutableStateOf(false) }
+    val availableStateIds = states.map { it.id }.toSet()
+    val defaultDashboardStateIds = states.map { it.id }.sorted().take(3).toSet()
+    val selectedDashboardStateIds = (dashboardStateIds ?: defaultDashboardStateIds)
+        .intersect(availableStateIds)
 
     fun enableNotifications() {
         if (onNotificationsChanged(true)) {
@@ -69,7 +79,10 @@ fun SettingsScreen(
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -104,6 +117,29 @@ fun SettingsScreen(
                 "Usar una apariencia oscura",
                 darkMode,
             ) { darkMode = it }
+            AppExpandableCard(
+                title = stringResource(R.string.settings_dashboard_states_title),
+                subtitle = stringResource(R.string.settings_dashboard_states_description),
+            ) {
+                if (states.isEmpty()) {
+                    Text(stringResource(R.string.settings_dashboard_states_empty))
+                } else {
+                    states.sortedBy { it.id }.forEach { state ->
+                        AppSwitchRow(
+                            title = state.name,
+                            checked = state.id in selectedDashboardStateIds,
+                            onCheckedChange = { enabled ->
+                                val updatedStateIds = if (enabled) {
+                                    selectedDashboardStateIds + state.id
+                                } else {
+                                    selectedDashboardStateIds - state.id
+                                }
+                                onDashboardStateIdsChanged(updatedStateIds)
+                            },
+                        )
+                    }
+                }
+            }
             if (isDeveloperBuild) {
                 AppSecondaryButton(
                     text = "Configurar servidor de API",
