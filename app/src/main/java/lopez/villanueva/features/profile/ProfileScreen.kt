@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,13 +20,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import lopez.villanueva.components.AppTopBar
+import lopez.villanueva.components.AppScreenLayout
 import lopez.villanueva.components.AppSecondaryButton
 
 @Composable
 fun ProfileScreen(onOpenSettings: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        AppTopBar(title = "Perfil")
+    AppScreenLayout(title = "Perfil") {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

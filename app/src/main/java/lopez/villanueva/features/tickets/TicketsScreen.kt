@@ -1,19 +1,21 @@
 package lopez.villanueva.features.tickets
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,12 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import lopez.villanueva.R
+import lopez.villanueva.components.AppEmptyState
 import lopez.villanueva.components.AppFilterChip
-import lopez.villanueva.components.AppSegmentedControl
-import lopez.villanueva.components.AppTopBar
+import lopez.villanueva.components.AppScreenLayout
+import lopez.villanueva.components.TicketCard
 import lopez.villanueva.components.TicketListSkeleton
 import lopez.villanueva.data.api.ZammadTicket
 
@@ -41,52 +43,33 @@ fun TicketsScreen(
     isLoading: Boolean = false,
     onTicketClick: (Long) -> Unit = {},
 ) {
-    var selectedView by rememberSaveable { mutableStateOf("list") }
-    var selectedFilter by rememberSaveable { mutableStateOf("all") }
-    val listViewLabel = stringResource(R.string.tickets_view_list)
-    val stateViewLabel = stringResource(R.string.tickets_view_state)
+    var selectedFilter by rememberSaveable { mutableStateOf<Long?>(null) }
     val filteredTickets = tickets.filter { ticket ->
-        when (selectedFilter) {
-            "open" -> !ticket.isClosed()
-            "closed" -> ticket.isClosed()
-            else -> true
-        }
-    }.let { visibleTickets ->
-        if (selectedView == "state") {
-            visibleTickets.sortedBy { ticket ->
-                ticket.state ?: ticket.stateId?.let(stateNames::get).orEmpty()
-            }
-        } else {
-            visibleTickets
-        }
+        selectedFilter == null || ticket.stateId == selectedFilter
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        AppTopBar(title = stringResource(R.string.tickets_title))
-        AppSegmentedControl(
-            options = listOf(listViewLabel, stateViewLabel),
-            selectedOption = if (selectedView == "list") listViewLabel else stateViewLabel,
-            onOptionSelected = { selectedView = if (it == stateViewLabel) "state" else "list" },
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
+    AppScreenLayout(title = stringResource(R.string.tickets_title)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf(
-                "all" to R.string.tickets_filter_all,
-                "open" to R.string.tickets_filter_open,
-                "closed" to R.string.tickets_filter_closed,
-            ).forEach { (filter, labelRes) ->
+            AppFilterChip(
+                text = stringResource(R.string.tickets_filter_all),
+                selected = selectedFilter == null,
+                onClick = { selectedFilter = null },
+            )
+            stateNames.forEach { (id, state) ->
                 AppFilterChip(
-                    text = stringResource(labelRes),
-                    selected = selectedFilter == filter,
-                    onClick = { selectedFilter = filter },
+                    text = state,
+                    selected = selectedFilter == id,
+                    onClick = { selectedFilter = id },
                 )
             }
         }
+
         if (isLoading) {
             TicketListSkeleton(modifier = Modifier.weight(1f))
         } else {
@@ -94,77 +77,52 @@ fun TicketsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     stringResource(R.string.tickets_count, filteredTickets.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(onClick = onCreateTicket) {
-                    Text(stringResource(R.string.ticket_new))
-                }
             }
-            if (filteredTickets.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.tickets_empty),
-                    modifier = Modifier.padding(20.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(filteredTickets, key = { it.id }) { ticket ->
-                        Card(
-                            onClick = { onTicketClick(ticket.id) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Text(
-                                    ticket.number ?: "#${ticket.id}",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    ticket.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    AssistChip(
-                                        onClick = {},
-                                        label = {
-                                            Text(
-                                                ticket.state ?: ticket.stateId?.let(stateNames::get)
-                                                    ?: stringResource(R.string.ticket_status_missing),
-                                            )
-                                        },
-                                    )
-                                    AssistChip(
-                                        onClick = {},
-                                        label = {
-                                            Text(
-                                                ticket.priority ?: ticket.priorityId?.let(priorityNames::get)
-                                                    ?: stringResource(R.string.ticket_priority_missing),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                if (filteredTickets.isEmpty()) {
+                    AppEmptyState(
+                        text = stringResource(R.string.tickets_empty),
+                        modifier = Modifier.padding(20.dp),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp),
+                        contentPadding = PaddingValues(bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(filteredTickets, key = { it.id }) { ticket ->
+                            TicketCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                ticket = ticket,
+                                onClick = { onTicketClick(ticket.id) },
+                                stateNames = stateNames,
+                                priorityNames = priorityNames
+                            )
                         }
                     }
                 }
+                ExtendedFloatingActionButton(
+                    onClick = onCreateTicket,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(20.dp),
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.tickets_create_ticket)) },
+                )
             }
         }
     }
 }
-
-private fun ZammadTicket.isClosed(): Boolean = closeAt != null

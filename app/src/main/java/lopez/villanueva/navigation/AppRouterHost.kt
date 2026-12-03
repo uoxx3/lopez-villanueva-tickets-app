@@ -83,7 +83,6 @@ fun AppRouterHost(
 
         AppRoute.Dashboard -> AppShell(router = router, route = route) {
             DashboardScreen(
-                onCreateTicket = { router.navigate(AppRoute.CreateTicket) },
                 onTicketClick = { router.navigate(AppRoute.TicketDetail(it)) },
                 tickets = tickets,
                 currentUser = currentUser,
@@ -133,6 +132,7 @@ fun AppRouterHost(
             onSaved = { router.replace(route.returnRoute) },
         )
 
+        // TODO: Here
         AppRoute.CreateTicket -> CreateTicketScreen(
             onBack = { router.popBackStack() },
             onSubmit = onSubmitTicket,

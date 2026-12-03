@@ -6,10 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -32,10 +30,10 @@ import androidx.core.content.ContextCompat
 import lopez.villanueva.R
 import lopez.villanueva.components.AppBackButton
 import lopez.villanueva.components.AppExpandableCard
+import lopez.villanueva.components.AppScreenLayout
 import lopez.villanueva.components.AppSecondaryButton
 import lopez.villanueva.components.AppSnackbar
 import lopez.villanueva.components.AppSwitchRow
-import lopez.villanueva.components.AppTopBar
 import lopez.villanueva.data.api.ZammadTicketState
 
 @Composable
@@ -90,15 +88,10 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+    AppScreenLayout(
+        title = "Configuración",
+        navigationIcon = { AppBackButton(onClick = onBack) },
     ) {
-        AppTopBar(
-            title = "Configuración",
-            navigationIcon = { AppBackButton(onClick = onBack) },
-        )
         Column(
             modifier = Modifier
                 .weight(1f)

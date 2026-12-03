@@ -1,9 +1,7 @@
 package lopez.villanueva.features.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +26,7 @@ import kotlinx.coroutines.launch
 import lopez.villanueva.R
 import lopez.villanueva.components.AppBackButton
 import lopez.villanueva.components.AppPrimaryButton
-import lopez.villanueva.components.AppTopBar
+import lopez.villanueva.components.AppScreenLayout
 import lopez.villanueva.data.api.ApiConfigStore
 import lopez.villanueva.data.api.ZammadApi
 
@@ -50,17 +48,12 @@ fun ApiConfigurationScreen(
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isValidating by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    AppScreenLayout(
+        title = "Servidor de API",
+        navigationIcon = {
+            if (showBack) AppBackButton(onClick = onBack)
+        },
     ) {
-        AppTopBar(
-            title = "Servidor de API",
-            navigationIcon = {
-                if (showBack) AppBackButton(onClick = onBack)
-            }
-        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()

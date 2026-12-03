@@ -9,11 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -23,15 +20,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import lopez.villanueva.R
-import lopez.villanueva.components.AppPrimaryButton
+import lopez.villanueva.components.AppEmptyState
+import lopez.villanueva.components.AppScreenLayout
+import lopez.villanueva.components.AppSectionTitle
 import lopez.villanueva.components.AppTopBar
 import lopez.villanueva.components.DashboardSkeleton
+import lopez.villanueva.components.TicketCardCompact
 import lopez.villanueva.data.api.ZammadTicket
 import lopez.villanueva.data.api.ZammadUser
 
 @Composable
 fun DashboardScreen(
-    onCreateTicket: () -> Unit,
     tickets: List<ZammadTicket>,
     currentUser: ZammadUser?,
     stateNames: Map<Long, String>,
@@ -43,8 +42,7 @@ fun DashboardScreen(
     onTicketClick: (Long) -> Unit = {},
 ) {
     if (isLoading && !isRefreshing) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            AppTopBar(title = stringResource(R.string.dashboard_title))
+        AppScreenLayout(title = stringResource(R.string.dashboard_title)) {
             DashboardSkeleton(modifier = Modifier.weight(1f))
         }
     } else {
@@ -57,13 +55,15 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 25.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item { AppTopBar(title = stringResource(R.string.dashboard_title)) }
                 item {
                     Column(
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         val firstName = currentUser?.firstname
@@ -80,11 +80,7 @@ fun DashboardScreen(
                             stringResource(R.string.dashboard_subtitle),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            stringResource(R.string.dashboard_ticket_states),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        AppSectionTitle(stringResource(R.string.dashboard_ticket_states))
                         stateCounts.chunked(2).forEachIndexed { rowIndex, rowStates ->
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -94,13 +90,16 @@ fun DashboardScreen(
                                     val (containerColor, contentColor) =
                                         when ((rowIndex * 2 + columnIndex) % 4) {
                                             0 -> MaterialTheme.colorScheme.primaryContainer to
-                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+
                                             1 -> MaterialTheme.colorScheme.secondaryContainer to
-                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                                    MaterialTheme.colorScheme.onSecondaryContainer
+
                                             2 -> MaterialTheme.colorScheme.tertiaryContainer to
-                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                                    MaterialTheme.colorScheme.onTertiaryContainer
+
                                             else -> MaterialTheme.colorScheme.errorContainer to
-                                                MaterialTheme.colorScheme.onErrorContainer
+                                                    MaterialTheme.colorScheme.onErrorContainer
                                         }
                                     StatCard(
                                         title = stateCount.name
@@ -131,54 +130,25 @@ fun DashboardScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        AppPrimaryButton(
-                            text = stringResource(R.string.dashboard_create_ticket),
-                            onClick = onCreateTicket,
-                            leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        )
-                        Text(
-                            stringResource(R.string.dashboard_recent_activity),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        AppSectionTitle(stringResource(R.string.dashboard_recent_activity))
                     }
                 }
                 if (tickets.isEmpty()) {
                     item {
-                        Text(
-                            stringResource(R.string.dashboard_empty_activity),
+                        AppEmptyState(
+                            text = stringResource(R.string.dashboard_empty_activity),
                             modifier = Modifier.padding(horizontal = 20.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
-                    items(tickets.take(3), key = { it.id }) { ticket ->
-                        Card(
+                    items(tickets.take(5), key = { it.id }) { ticket ->
+                        TicketCardCompact(
+                            ticket = ticket,
                             onClick = { onTicketClick(ticket.id) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(ticket.title, fontWeight = FontWeight.SemiBold)
-                                val stateName = ticket.stateId?.let(stateNames::get) ?: ticket.state
-                                    ?: stringResource(R.string.ticket_status_missing)
-                                val priorityName =
-                                    ticket.priority ?: ticket.priorityId?.let(priorityNames::get)
-                                Text(
-                                    "${ticket.number ?: "#${ticket.id}"} · $stateName" +
-                                            (priorityName?.let { " · $it" } ?: ""),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                            modifier = Modifier.fillMaxWidth(),
+                            stateNames = stateNames,
+                            priorityNames = priorityNames
+                        )
                     }
                 }
             }
@@ -200,10 +170,10 @@ internal fun ticketStateCounts(
     val knownStates = stateNames.toSortedMap().map { (stateId, stateName) ->
         val matchingTickets = tickets.count { ticket ->
             ticket.stateId == stateId || (
-                ticket.stateId == null &&
-                    stateIdsByName[stateName] == 1 &&
-                    ticket.state == stateName
-                )
+                    ticket.stateId == null &&
+                            stateIdsByName[stateName] == 1 &&
+                            ticket.state == stateName
+                    )
         }
         TicketStateCount(stateId, stateName, matchingTickets)
     }
