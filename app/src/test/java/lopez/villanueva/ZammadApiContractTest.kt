@@ -44,7 +44,7 @@ class ZammadApiContractTest {
             ticketId = 42,
             body = "Additional details",
             contentType = "text/plain",
-            type = "email",
+            type = "note",
             sender = "Agent",
             internal = false,
         )
@@ -53,7 +53,7 @@ class ZammadApiContractTest {
         ).jsonObject
 
         assertEquals("42", replyJson.getValue("ticket_id").jsonPrimitive.content)
-        assertEquals("email", replyJson.getValue("type").jsonPrimitive.content)
+        assertEquals("note", replyJson.getValue("type").jsonPrimitive.content)
         assertEquals("Agent", replyJson.getValue("sender").jsonPrimitive.content)
         assertEquals("false", replyJson.getValue("internal").jsonPrimitive.content)
 
@@ -84,7 +84,10 @@ class ZammadApiContractTest {
 
         assertEquals(names.size, names.toSet().size)
         assertTrue(names.all { it.matches(Regex("app-android-[0-9a-f]{64}")) })
-        assertTrue(ZammadAccessTokenPolicy.appToken(names.first()).permission.contains("user_preferences.access_token"))
+        val permissions = ZammadAccessTokenPolicy.appToken(names.first()).permission
+        assertTrue(permissions.contains("ticket.agent"))
+        assertTrue(permissions.contains("ticket.customer"))
+        assertTrue(permissions.contains("user_preferences.access_token"))
     }
 
     @Test

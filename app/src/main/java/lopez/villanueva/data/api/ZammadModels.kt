@@ -15,6 +15,8 @@ data class ZammadAccessTokenCreateRequest(
 object ZammadAccessTokenPolicy {
     private val appPermissions = listOf(
         "ticket",
+        "ticket.agent",
+        "ticket.customer",
         "user_preferences",
         "user_preferences.access_token",
         "user_preferences.appearance",

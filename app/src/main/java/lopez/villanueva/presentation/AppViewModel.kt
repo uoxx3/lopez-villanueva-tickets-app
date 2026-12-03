@@ -459,7 +459,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             ticketId = ticketId,
                             body = body.trim(),
                             contentType = "text/plain",
-                            type = "email",
+                            type = "note",
                             sender = "Agent",
                             internal = false,
                         ),
