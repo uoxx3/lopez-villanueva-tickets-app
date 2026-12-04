@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">My Application</string>
     <string name="login_success">Sesión iniciada correctamente.</string>
+    <string name="startup_loading">Preparando tus tickets…</string>
     <string name="login_failed">No se pudo iniciar sesión: %1$s</string>
     <string name="login_invalid_input">Revisa el usuario y la contraseña.</string>
     <string name="api_configuration_missing">Configura el servidor de Zammad antes de continuar.</string>
@@ -59,6 +60,9 @@
     <string name="ticket_detail_state">Estado</string>
     <string name="ticket_detail_priority">Prioridad</string>
     <string name="ticket_detail_creator">Creado por</string>
+    <string name="ticket_customer_me">(yo)</string>
+    <string name="ticket_customer_unknown">Cliente desconocido</string>
+    <string name="ticket_customer_names_load_failed">No se pudieron cargar los nombres de los clientes: %1$s. Si el token no tiene permiso de usuario, inicia sesión nuevamente.</string>
     <string name="ticket_detail_customer">Cliente</string>
     <string name="ticket_detail_assignee">Asignado a</string>
     <string name="ticket_detail_group">Grupo</string>
@@ -87,6 +91,13 @@
     <string name="dashboard_recent_activity">Actividad reciente</string>
     <string name="dashboard_empty_activity">No hay actividad reciente.</string>
     <string name="tickets_title">Mis tickets</string>
+    <string name="tickets_tab_created_by_me">Mis tickets</string>
+    <string name="tickets_tab_assigned_to_me">Asignados</string>
+    <string name="tickets_tab_all">Todos</string>
+    <string name="tickets_search_label">Buscar tickets</string>
+    <string name="tickets_search_placeholder">Nombre o número de ticket</string>
+    <string name="tickets_search_clear">Limpiar búsqueda</string>
+    <string name="tickets_search_close">Cerrar búsqueda</string>
     <string name="tickets_filter_all">Todos</string>
     <string name="tickets_empty">No hay tickets para mostrar.</string>
     <string name="tickets_count">%1$d solicitudes</string>

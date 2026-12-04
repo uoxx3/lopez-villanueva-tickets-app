@@ -95,6 +95,11 @@ class ZammadApi(
             callback = callback,
         )
 
+    suspend fun getUserAwait(userId: Long): ApiResult<ZammadUser> = client.getAwait(
+        endpoint = ZammadRoutes.user(userId),
+        responseSerializer = ZammadUser.serializer(),
+    )
+
     fun listTickets(
         page: Int? = null,
         perPage: Int? = null,

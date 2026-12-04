@@ -1,25 +1,23 @@
 package lopez.villanueva
 
-import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import lopez.villanueva.data.api.ApiError
-import lopez.villanueva.data.api.ZammadRoutes
 import lopez.villanueva.data.api.ZammadAccessTokenCreateRequest
 import lopez.villanueva.data.api.ZammadAccessTokenListResponse
 import lopez.villanueva.data.api.ZammadAccessTokenPolicy
 import lopez.villanueva.data.api.ZammadAccessTokenResponse
-import lopez.villanueva.data.api.ZammadArticleInput
 import lopez.villanueva.data.api.ZammadArticleCreateRequest
-import lopez.villanueva.data.api.isZammadAuthenticationError
+import lopez.villanueva.data.api.ZammadArticleInput
+import lopez.villanueva.data.api.ZammadRoutes
 import lopez.villanueva.data.api.ZammadTicket
 import lopez.villanueva.data.api.ZammadTicketCreateRequest
 import lopez.villanueva.data.api.ZammadTicketUpdateRequest
+import lopez.villanueva.data.api.isZammadAuthenticationError
 import lopez.villanueva.data.serialization.AppJson
 import lopez.villanueva.data.session.PendingZammadTokenRevocation
 import lopez.villanueva.data.session.ZammadAccessTokenName
 import lopez.villanueva.data.session.ZammadCredentials
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -87,6 +85,8 @@ class ZammadApiContractTest {
         val permissions = ZammadAccessTokenPolicy.appToken(names.first()).permission
         assertTrue(permissions.contains("ticket.agent"))
         assertTrue(permissions.contains("ticket.customer"))
+        assertTrue(permissions.contains("user"))
+        assertFalse(permissions.contains("admin.user"))
         assertTrue(permissions.contains("user_preferences.access_token"))
     }
 
@@ -141,6 +141,8 @@ class ZammadApiContractTest {
     @Test
     fun ticketRoutesMatchZammadApiV1Paths() {
         assertEquals("tickets", ZammadRoutes.ticketList())
+        assertEquals("users/42", ZammadRoutes.user(42))
+        assertEquals("users/image/avatar-hash", ZammadRoutes.userImage("avatar-hash"))
         assertEquals("tickets/42", ZammadRoutes.ticket(42))
         assertEquals("tickets/search?query=printer+failure", ZammadRoutes.ticketSearch("printer failure"))
         assertEquals("ticket_articles/by_ticket/42", ZammadRoutes.ticketArticlesByTicket(42))
@@ -165,6 +167,16 @@ class ZammadApiContractTest {
     @Test(expected = IllegalArgumentException::class)
     fun userAccessTokenRouteRejectsNonPositiveIds() {
         ZammadRoutes.userAccessToken(0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun userRouteRejectsNonPositiveIds() {
+        ZammadRoutes.user(0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun userImageRouteRejectsBlankHashes() {
+        ZammadRoutes.userImage(" ")
     }
 
     @Test
@@ -233,12 +245,14 @@ class ZammadApiContractTest {
     @Test
     fun ticketModelDecodesDocumentedSnakeCaseFields() {
         val ticket = AppJson.format.decodeFromString<ZammadTicket>(
-            """{"id":42,"group_id":3,"priority_id":2,"state_id":1,"number":"22042","title":"Cannot sign in","created_at":"2025-01-02T03:04:05Z"}""",
+            """{"id":42,"group_id":3,"priority_id":2,"state_id":1,"number":"22042","title":"Cannot sign in","customer_id":8,"owner_id":9,"created_at":"2025-01-02T03:04:05Z"}""",
         )
 
         assertEquals(42L, ticket.id)
         assertEquals(3L, ticket.groupId)
         assertEquals("Cannot sign in", ticket.title)
+        assertEquals(8L, ticket.customerId)
+        assertEquals(9L, ticket.ownerId)
         assertEquals("2025-01-02T03:04:05Z", ticket.createdAt)
     }
 }

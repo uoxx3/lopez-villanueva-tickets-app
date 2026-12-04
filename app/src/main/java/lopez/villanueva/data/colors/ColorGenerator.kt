@@ -3,6 +3,8 @@ package lopez.villanueva.data.colors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import java.security.MessageDigest
+import java.text.Normalizer
+import java.util.Locale
 
 data class DeterministicColors(
     val container: Color,
@@ -72,6 +74,72 @@ fun tonalColorsFromText(
         DeterministicColors(
             container = Color.hsl(hue = hue, saturation = 0.70f, lightness = 0.88f),
             content = Color.hsl(hue = hue, saturation = 0.75f, lightness = 0.25f)
+        )
+    }
+}
+
+fun semanticTonalColorsFromText(
+    seed: String,
+    isDarkTheme: Boolean = false,
+): DeterministicColors = semanticColorsFromText(seed, isDarkTheme, tonal = true)
+    ?: tonalColorsFromText(seed, isDarkTheme)
+
+fun semanticDeterministicColorsFromText(
+    seed: String,
+    isDarkTheme: Boolean = false,
+): DeterministicColors = semanticColorsFromText(seed, isDarkTheme, tonal = false)
+    ?: deterministicColorsFromText(seed, isDarkTheme)
+
+private fun semanticColorsFromText(
+    seed: String,
+    isDarkTheme: Boolean,
+    tonal: Boolean,
+): DeterministicColors? {
+    val normalized = Normalizer.normalize(seed.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("\\s+"), " ")
+    val neutral = normalized in setOf(
+        "closed", "cerrado", "cerrada", "solved", "resuelto", "resuelta",
+        "total", "totales", "total tickets",
+    )
+    val hue = when (normalized) {
+        "new", "nuevo", "nueva" -> 200f
+        "open", "abierto", "abierta" -> 145f
+        "in progress", "en progreso", "en curso" -> 38f
+        "pending", "pendiente" -> 28f
+        "closed", "cerrado", "cerrada", "solved", "resuelto", "resuelta",
+        "total", "totales", "total tickets" -> 220f
+
+        "low", "baja", "bajo" -> 195f
+        "normal", "medium", "media", "medio" -> 215f
+        "high", "alta", "alto" -> 28f
+        "urgent", "urgente", "critical", "critica", "critico" -> 5f
+        else -> return null
+    }
+
+    if (neutral) {
+        return if (isDarkTheme) {
+            DeterministicColors(
+                container = Color.hsl(220f, 0.12f, if (tonal) 0.25f else 0.20f),
+                content = Color.hsl(220f, 0.12f, 0.86f),
+            )
+        } else {
+            DeterministicColors(
+                container = Color.hsl(220f, 0.12f, if (tonal) 0.91f else 0.84f),
+                content = Color.hsl(220f, 0.28f, 0.20f),
+            )
+        }
+    }
+
+    return if (isDarkTheme) {
+        DeterministicColors(
+            container = Color.hsl(hue, if (tonal) 0.48f else 0.56f, if (tonal) 0.24f else 0.30f),
+            content = Color.hsl(hue, 0.72f, if (tonal) 0.82f else 0.86f),
+        )
+    } else {
+        DeterministicColors(
+            container = Color.hsl(hue, if (tonal) 0.68f else 0.58f, if (tonal) 0.89f else 0.78f),
+            content = Color.hsl(hue, 0.72f, if (tonal) 0.25f else 0.20f),
         )
     }
 }

@@ -14,6 +14,13 @@ object ZammadRoutes {
 
     fun userAccessToken(tokenId: Long): String = "$USER_ACCESS_TOKEN/${tokenId.requireValidId()}"
 
+    fun user(userId: Long): String = "$USERS/${userId.requireValidId()}"
+
+    fun userImage(imageHash: String): String {
+        require(imageHash.isNotBlank()) { "A Zammad user image hash cannot be blank." }
+        return "$USERS/image/$imageHash"
+    }
+
     fun ticket(ticketId: Long): String = "$TICKETS/${ticketId.requireValidId()}"
 
     fun ticketSearch(query: String): String {

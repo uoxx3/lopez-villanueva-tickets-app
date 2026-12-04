@@ -5,6 +5,7 @@ import androidx.annotation.WorkerThread
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import lopez.villanueva.data.session.EncryptedJsonCache
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -53,9 +54,30 @@ class TicketCacheStore(context: Context) {
         cache.put(lookupKey(apiBaseUrl, userId), lookups, CachedTicketLookups.serializer())
     }
 
+    @WorkerThread
+    @Throws(IOException::class, GeneralSecurityException::class, SerializationException::class)
+    fun loadTicketCustomerName(apiBaseUrl: String, userId: Long, customerId: Long): String? =
+        cache.get(customerNameKey(apiBaseUrl, userId, customerId), String.serializer())
+
+    @WorkerThread
+    @Throws(IOException::class, GeneralSecurityException::class, SerializationException::class)
+    fun saveTicketCustomerName(apiBaseUrl: String, userId: Long, customerId: Long, name: String) {
+        cache.put(
+            customerNameKey(apiBaseUrl, userId, customerId),
+            name,
+            String.serializer(),
+            expiresAtEpochMillis = System.currentTimeMillis() + CUSTOMER_NAME_CACHE_TTL_MILLIS,
+        )
+    }
+
     private fun ticketKey(apiBaseUrl: String, userId: Long): String = "${identityKey(apiBaseUrl, userId)}_tickets"
 
     private fun lookupKey(apiBaseUrl: String, userId: Long): String = "${identityKey(apiBaseUrl, userId)}_lookups"
+
+    private fun customerNameKey(apiBaseUrl: String, userId: Long, customerId: Long): String {
+        require(customerId > 0) { "A positive Zammad customer ID is required for the name cache." }
+        return "${identityKey(apiBaseUrl, userId)}_customer_$customerId"
+    }
 
     private fun userKey(apiBaseUrl: String, username: String): String {
         require(username.isNotBlank()) { "A Zammad username is required for the user cache." }
@@ -69,5 +91,9 @@ class TicketCacheStore(context: Context) {
         val identity = "$apiBaseUrl|$userId".toByteArray(Charsets.UTF_8)
         val digest = MessageDigest.getInstance("SHA-256").digest(identity)
         return "zammad_${digest.joinToString("") { "%02x".format(it) }}"
+    }
+
+    private companion object {
+        const val CUSTOMER_NAME_CACHE_TTL_MILLIS = 24 * 60 * 60 * 1000L
     }
 }

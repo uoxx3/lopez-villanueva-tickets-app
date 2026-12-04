@@ -3,9 +3,10 @@
 # Basic is not encrypted; use HTTPS and never commit real credentials or tokens.
 # The API token is captured from the response and used as a Bearer token below.
 @apiBaseUrl = http://localhost:8080/api/v1
-@apiToken = ccRR0WYCMsr24YjIn5gefI-s3lnYUPfRAtfef_0d4eZ_6thMlUsO8VXGNNBZFXtN
-@apiAuthBasic = ccRR0WYCMsr24YjIn5gefI-s3lnYUPfRAtfef_0d4eZ_6thMlUsO8VXGNNBZFXtN
-@ticketId = 1
+@apiToken = YWkqwP1V26RysrUdoITCjo6gOQi72XZzCF966qNRN3lFBb5qAj72FSBdzuYm1PGV
+@apiAdminToken = zg_WxMKBhlnm_HqN2CMNoxLwcRxXLNAIkkC7KMJILbw6Eqlpj1waRI6KlONfSN8R
+@apiAuthBasic = aGFsb2xleWVuZGVlQGdtYWlsLmNvbTpBQTEyMzQ1NmFh
+@ticketId = 2
 
 ### Create API access token (Basic is used for this request only)
 POST {{apiBaseUrl}}/user_access_token
@@ -39,6 +40,12 @@ client.test("GET /users/me returns a Zammad user", function () {
     client.assert(typeof response.body.login === "string", "Expected user.login");
 });
 %}
+
+### Get user by id
+GET {{apiBaseUrl}}/users/4
+Accept: application/json
+Authorization: Bearer {{apiToken}}
+
 
 ### List tickets (first page)
 GET {{apiBaseUrl}}/tickets?page=1&per_page=25

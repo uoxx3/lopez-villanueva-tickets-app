@@ -25,12 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import lopez.villanueva.R
 import lopez.villanueva.data.api.ZammadTicket
-import lopez.villanueva.data.colors.deterministicColorsFromText
-import lopez.villanueva.data.colors.tonalColorsFromText
+import lopez.villanueva.data.colors.semanticDeterministicColorsFromText
+import lopez.villanueva.data.colors.semanticTonalColorsFromText
 import lopez.villanueva.extensions.lighten
 
 @Composable
@@ -40,7 +41,7 @@ fun TicketCardChip(
 ) {
     val isDarkTheme = isSystemInDarkTheme()
     val chipColors = remember(label, isDarkTheme) {
-        tonalColorsFromText(label, isDarkTheme)
+        semanticTonalColorsFromText(label, isDarkTheme)
     }
 
     AssistChip(
@@ -61,8 +62,9 @@ fun TicketCard(
     modifier: Modifier = Modifier,
     ticket: ZammadTicket = ZammadTicket(id = 1L, title = "Sample Ticket"),
     onClick: () -> Unit = {},
-    stateNames: Map<Long, String> = emptyMap(),
-    priorityNames: Map<Long, String> = emptyMap()
+    currentUserId: Long? = null,
+    customerNames: Map<Long, String> = emptyMap(),
+    stateNames: Map<Long, String> = emptyMap()
 ) {
     Card(
         onClick = onClick,
@@ -80,11 +82,34 @@ fun TicketCard(
             modifier = Modifier.padding(16.dp, 8.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
         ) {
-            // Ticket number
-            Text(
-                text = "#${ticket.number ?: ticket.id}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "#${ticket.number ?: ticket.id}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val customerName = ticket.customerId?.let(customerNames::get)
+                val customer = when {
+                    currentUserId != null && ticket.customerId == currentUserId ->
+                        stringResource(R.string.ticket_customer_me)
+
+                    customerName != null -> customerName
+
+                    else -> stringResource(R.string.ticket_customer_unknown)
+                }
+                Text(
+                    text = customer,
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                )
+            }
             // Ticket title
             Text(
                 text = ticket.title,
@@ -101,12 +126,6 @@ fun TicketCard(
                     label = ticket.state ?: ticket.stateId?.let(stateNames::get)
                     ?: stringResource(R.string.ticket_status_missing),
                     onClick = {}
-                )
-
-                // Priority
-                TicketCardChip(
-                    label = ticket.priority ?: ticket.priorityId?.let(priorityNames::get)
-                    ?: stringResource(R.string.ticket_priority_missing)
                 )
             }
         }
@@ -131,10 +150,10 @@ fun TicketCardCompact(
     }
     val localRealState = ticketStateName ?: stringResource(R.string.ticket_status_missing)
     val deterministicColors = remember(localRealState, isDarkTheme) {
-        deterministicColorsFromText(localRealState, isDarkTheme)
+        semanticDeterministicColorsFromText(localRealState, isDarkTheme)
     }
     val tonalColors = remember(localRealState, isDarkTheme) {
-        tonalColorsFromText(localRealState, isDarkTheme)
+        semanticTonalColorsFromText(localRealState, isDarkTheme)
     }
 
     Card(

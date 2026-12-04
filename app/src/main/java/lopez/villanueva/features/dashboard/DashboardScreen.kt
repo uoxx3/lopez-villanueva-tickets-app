@@ -1,5 +1,6 @@
 package lopez.villanueva.features.dashboard
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import lopez.villanueva.components.DashboardSkeleton
 import lopez.villanueva.components.TicketCardCompact
 import lopez.villanueva.data.api.ZammadTicket
 import lopez.villanueva.data.api.ZammadUser
+import lopez.villanueva.data.colors.semanticDeterministicColorsFromText
 
 @Composable
 fun DashboardScreen(
@@ -46,6 +48,7 @@ fun DashboardScreen(
             DashboardSkeleton(modifier = Modifier.weight(1f))
         }
     } else {
+        val isDarkTheme = isSystemInDarkTheme()
         val stateCounts = visibleTicketStateCounts(tickets, stateNames, visibleStateIds)
         val hasOddStateCount = stateCounts.size % 2 != 0
 
@@ -81,52 +84,49 @@ fun DashboardScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         AppSectionTitle(stringResource(R.string.dashboard_ticket_states))
-                        stateCounts.chunked(2).forEachIndexed { rowIndex, rowStates ->
+                        stateCounts.chunked(2).forEach { rowStates ->
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                rowStates.forEachIndexed { columnIndex, stateCount ->
-                                    val (containerColor, contentColor) =
-                                        when ((rowIndex * 2 + columnIndex) % 4) {
-                                            0 -> MaterialTheme.colorScheme.primaryContainer to
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-
-                                            1 -> MaterialTheme.colorScheme.secondaryContainer to
-                                                    MaterialTheme.colorScheme.onSecondaryContainer
-
-                                            2 -> MaterialTheme.colorScheme.tertiaryContainer to
-                                                    MaterialTheme.colorScheme.onTertiaryContainer
-
-                                            else -> MaterialTheme.colorScheme.errorContainer to
-                                                    MaterialTheme.colorScheme.onErrorContainer
-                                        }
+                                rowStates.forEach { stateCount ->
+                                    val label = stateCount.name
+                                        ?: stringResource(R.string.ticket_status_missing)
+                                    val colors =
+                                        semanticDeterministicColorsFromText(label, isDarkTheme)
                                     StatCard(
-                                        title = stateCount.name
-                                            ?: stringResource(R.string.ticket_status_missing),
+                                        title = label,
                                         value = stateCount.count.toString(),
-                                        containerColor = containerColor,
-                                        contentColor = contentColor,
+                                        containerColor = colors.container,
+                                        contentColor = colors.content,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
                                 if (rowStates.size == 1 && hasOddStateCount) {
+                                    val totalColors = semanticDeterministicColorsFromText(
+                                        stringResource(R.string.dashboard_total_tickets),
+                                        isDarkTheme,
+                                    )
                                     StatCard(
                                         title = stringResource(R.string.dashboard_total_tickets),
                                         value = tickets.size.toString(),
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        containerColor = totalColors.container,
+                                        contentColor = totalColors.content,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
                             }
                         }
                         if (!hasOddStateCount) {
+                            val totalColors = semanticDeterministicColorsFromText(
+                                stringResource(R.string.dashboard_total_tickets),
+                                isDarkTheme,
+                            )
                             StatCard(
                                 title = stringResource(R.string.dashboard_total_tickets),
                                 value = tickets.size.toString(),
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                containerColor = totalColors.container,
+                                contentColor = totalColors.content,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }

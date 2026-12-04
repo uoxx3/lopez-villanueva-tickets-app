@@ -8,11 +8,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
@@ -48,8 +51,10 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 
 data class AppUiState(
+    val isInitializing: Boolean = true,
     val currentUser: ZammadUser? = null,
     val tickets: List<ZammadTicket> = emptyList(),
+    val ticketCustomerNames: Map<Long, String> = emptyMap(),
     val groups: List<ZammadGroup> = emptyList(),
     val priorities: List<ZammadTicketPriority> = emptyList(),
     val states: List<ZammadTicketState> = emptyList(),
@@ -85,6 +90,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private var activeCredentials: ZammadCredentials? = null
     private var ticketLoadJob: Job? = null
+    private var ticketCustomerNamesJob: Job? = null
     private var ticketDetailJob: Job? = null
     private var ticketStateUpdateJob: Job? = null
     private var ticketReplyJob: Job? = null
@@ -102,6 +108,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 when (val result = authenticate(loginCredentials)) {
                     is ApiResult.Success -> {
                         val (credentials, user) = result.data
+                        ticketCustomerNamesJob?.cancel()
                         withContext(Dispatchers.IO) {
                             if (rememberForNotifications) credentialsStore().save(credentials)
                             else credentialsStore().clear()
@@ -112,6 +119,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             it.copy(
                                 currentUser = user,
                                 tickets = emptyList(),
+                                ticketCustomerNames = emptyMap(),
                                 groups = emptyList(),
                                 priorities = emptyList(),
                                 states = emptyList(),
@@ -165,6 +173,104 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun loadTicketCustomerNames(
+        credentials: ZammadCredentials,
+        api: ZammadApi,
+        tickets: List<ZammadTicket>,
+    ) {
+        val requesterId = mutableUiState.value.currentUser?.id ?: return
+        val apiBaseUrl = credentials.apiBaseUrl ?: return
+        val knownNames = mutableUiState.value.ticketCustomerNames
+        val unresolvedCustomerIds = tickets.mapNotNull(ZammadTicket::customerId)
+            .distinct()
+            .filterNot { it == requesterId }
+            .filterNot(knownNames::containsKey)
+
+        if (unresolvedCustomerIds.isEmpty()) return
+
+        val ticketCache = TicketCacheStore(appContext)
+        val cachedNames = try {
+            withContext(Dispatchers.IO) {
+                unresolvedCustomerIds.mapNotNull { customerId ->
+                    ticketCache.loadTicketCustomerName(apiBaseUrl, requesterId, customerId)
+                        ?.let { customerId to it }
+                }.toMap()
+            }
+        } catch (error: IOException) {
+            AppSnackbar.show(
+                appContext,
+                R.string.tickets_cache_read_failed,
+                error.localizedMessage.orEmpty(),
+            )
+            emptyMap()
+        } catch (_: GeneralSecurityException) {
+            AppSnackbar.show(appContext, R.string.tickets_cache_security_failed)
+            emptyMap()
+        } catch (_: SerializationException) {
+            AppSnackbar.show(appContext, R.string.tickets_cache_corrupt)
+            emptyMap()
+        }
+        if (cachedNames.isNotEmpty()) {
+            mutableUiState.update {
+                it.copy(ticketCustomerNames = it.ticketCustomerNames + cachedNames)
+            }
+        }
+
+        val customerIdsToFetch = unresolvedCustomerIds.filterNot(cachedNames::containsKey)
+        if (customerIdsToFetch.isEmpty()) return
+        val requestLimit = Semaphore(permits = 4)
+        val results = coroutineScope {
+            customerIdsToFetch.map { customerId ->
+                async {
+                    customerId to requestLimit.withPermit { api.getUserAwait(customerId) }
+                }
+            }.awaitAll()
+        }
+        val resolvedNames = mutableMapOf<Long, String>()
+        var firstFailure: String? = null
+        results.forEach { (customerId, result) ->
+            when (result) {
+                is ApiResult.Success -> {
+                    result.data.displayNameOrNull()?.let { resolvedNames[customerId] = it }
+                }
+
+                is ApiResult.Failure -> if (firstFailure == null) {
+                    firstFailure = result.error.message
+                }
+            }
+        }
+        if (resolvedNames.isNotEmpty()) {
+            mutableUiState.update {
+                it.copy(ticketCustomerNames = it.ticketCustomerNames + resolvedNames)
+            }
+            try {
+                withContext(Dispatchers.IO) {
+                    resolvedNames.forEach { (customerId, name) ->
+                        ticketCache.saveTicketCustomerName(
+                            apiBaseUrl,
+                            requesterId,
+                            customerId,
+                            name
+                        )
+                    }
+                }
+            } catch (error: IOException) {
+                AppSnackbar.show(
+                    appContext,
+                    R.string.tickets_cache_write_failed,
+                    error.localizedMessage.orEmpty(),
+                )
+            } catch (_: GeneralSecurityException) {
+                AppSnackbar.show(appContext, R.string.tickets_cache_security_failed)
+            } catch (_: SerializationException) {
+                AppSnackbar.show(appContext, R.string.tickets_cache_corrupt)
+            }
+        }
+        firstFailure?.let {
+            AppSnackbar.show(appContext, R.string.ticket_customer_names_load_failed, it)
+        }
+    }
+
     fun setNotificationsEnabled(enabled: Boolean): Boolean {
         if (enabled && !mutableUiState.value.hasStoredCredentials) return false
         notificationSettings.setEnabled(enabled)
@@ -177,7 +283,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setDashboardStateIds(stateIds: Set<Long>) {
         activeCredentials?.apiBaseUrl?.let { apiBaseUrl ->
             dashboardPreferences.edit()
-                .putStringSet(dashboardStateIdsKey(apiBaseUrl), stateIds.map(Long::toString).toSet())
+                .putStringSet(
+                    dashboardStateIdsKey(apiBaseUrl),
+                    stateIds.map(Long::toString).toSet()
+                )
                 .apply()
         }
         mutableUiState.update { it.copy(dashboardStateIds = stateIds) }
@@ -185,6 +294,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logout(onLoggedOut: () -> Unit) {
         ticketLoadJob?.cancel()
+        ticketCustomerNamesJob?.cancel()
         ticketDetailJob?.cancel()
         ticketStateUpdateJob?.cancel()
         ticketReplyJob?.cancel()
@@ -222,6 +332,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val DASHBOARD_STATE_IDS_KEY = "visible_state_ids"
+    }
+
+    private fun ZammadUser.displayNameOrNull(): String? {
+        val fullName = listOfNotNull(firstname, lastname)
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .joinToString(" ")
+        return fullName.takeIf(String::isNotBlank)
+            ?: login?.trim()?.takeIf(String::isNotBlank)
+            ?: email?.trim()?.takeIf(String::isNotBlank)
     }
 
     fun loadCreateOptions(isRefreshing: Boolean = false) {
@@ -305,6 +425,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             .distinctBy(ZammadTicket::id)
                         mutableUiState.update { it.copy(tickets = updatedTickets) }
                         cacheTickets(updatedTickets)
+                        ticketCustomerNamesJob?.cancel()
+                        ticketCustomerNamesJob = viewModelScope.launch {
+                            loadTicketCustomerNames(
+                                credentials,
+                                zammadApi(credentials),
+                                listOf(result.data),
+                            )
+                        }
                         AppSnackbar.show(
                             appContext,
                             R.string.ticket_create_success,
@@ -358,6 +486,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     is ApiResult.Success -> mutableUiState.update {
                         it.copy(selectedTicket = ticketResult.data)
                     }
+
                     is ApiResult.Failure -> AppSnackbar.show(
                         appContext,
                         R.string.ticket_details_load_failed,
@@ -372,6 +501,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             },
                         )
                     }
+
                     is ApiResult.Failure -> AppSnackbar.show(
                         appContext,
                         R.string.ticket_conversation_load_failed,
@@ -424,6 +554,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             stateName,
                         )
                     }
+
                     is ApiResult.Failure -> AppSnackbar.show(
                         appContext,
                         R.string.ticket_state_update_failed,
@@ -476,6 +607,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         AppSnackbar.show(appContext, R.string.ticket_reply_sent)
                         onSent()
                     }
+
                     is ApiResult.Failure -> AppSnackbar.show(
                         appContext,
                         R.string.ticket_reply_failed,
@@ -524,7 +656,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun newAccessTokenRequest(tokenName: String) = ZammadAccessTokenPolicy.appToken(tokenName)
+    private fun newAccessTokenRequest(tokenName: String) =
+        ZammadAccessTokenPolicy.appToken(tokenName)
 
     private fun credentialsStore() = EncryptedZammadCredentialsStore(appContext)
 
@@ -616,13 +749,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             notificationSettings.setEnabled(false)
             mutableUiState.update { it.copy(isAuthenticating = false, isTicketsLoading = false) }
             AppSnackbar.show(appContext, R.string.saved_session_corrupt)
+        } finally {
+            mutableUiState.update { it.copy(isInitializing = false) }
         }
     }
 
     private suspend fun restoreSavedSession(credentials: ZammadCredentials) {
         try {
             val apiBaseUrl = credentials.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl()
-                ?: error("Configure the API base URL before restoring the session.")
+            ?: error("Configure the API base URL before restoring the session.")
             val session = if (!credentials.accessToken.isNullOrBlank()) {
                 if (credentials.apiBaseUrl == null) {
                     credentials.copy(apiBaseUrl = apiBaseUrl).also { migrated ->
@@ -634,7 +769,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 val password = credentials.legacyPassword
                 if (password.isNullOrBlank()) {
-                    mutableUiState.update { it.copy(isAuthenticating = false, isTicketsLoading = false) }
+                    mutableUiState.update {
+                        it.copy(
+                            isAuthenticating = false,
+                            isTicketsLoading = false
+                        )
+                    }
                     AppSnackbar.show(appContext, R.string.saved_session_corrupt)
                     return
                 }
@@ -643,15 +783,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     ZammadLoginCredentials(credentials.username, password),
                     apiBaseUrl,
                 ).createAccessTokenAwait(newAccessTokenRequest(tokenName))) {
-                    is ApiResult.Success -> credentials.withAccessToken(tokenResult.data.token, tokenName, apiBaseUrl).also { migrated ->
+                    is ApiResult.Success -> credentials.withAccessToken(
+                        tokenResult.data.token,
+                        tokenName,
+                        apiBaseUrl
+                    ).also { migrated ->
                         withContext(Dispatchers.IO) { credentialsStore().save(migrated) }
                     }
+
                     is ApiResult.Failure -> {
                         if (tokenResult.error.type == ApiError.Type.Network) {
-                            loadCachedSession(credentials.username, tokenResult.error.message, apiBaseUrl)
+                            loadCachedSession(
+                                credentials.username,
+                                tokenResult.error.message,
+                                apiBaseUrl
+                            )
                         } else {
-                            mutableUiState.update { it.copy(isAuthenticating = false, isTicketsLoading = false) }
-                            AppSnackbar.show(appContext, R.string.login_failed, tokenResult.error.message)
+                            mutableUiState.update {
+                                it.copy(
+                                    isAuthenticating = false,
+                                    isTicketsLoading = false
+                                )
+                            }
+                            AppSnackbar.show(
+                                appContext,
+                                R.string.login_failed,
+                                tokenResult.error.message
+                            )
                         }
                         return
                     }
@@ -669,11 +827,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     cacheUser(session.username, result.data)
                     loadTickets(session)
                 }
+
                 is ApiResult.Failure -> {
                     if (result.error.type == ApiError.Type.Network) {
-                        loadCachedSession(session.username, result.error.message, session.apiBaseUrl)
+                        loadCachedSession(
+                            session.username,
+                            result.error.message,
+                            session.apiBaseUrl
+                        )
                     } else {
-                        mutableUiState.update { it.copy(isAuthenticating = false, isTicketsLoading = false) }
+                        mutableUiState.update {
+                            it.copy(
+                                isAuthenticating = false,
+                                isTicketsLoading = false
+                            )
+                        }
                         AppSnackbar.show(appContext, R.string.login_failed, result.error.message)
                     }
                 }
@@ -693,8 +861,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun loadCachedSession(username: String, apiError: String, sessionBaseUrl: String? = null) {
-        val apiBaseUrl = sessionBaseUrl ?: activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl()
+    private suspend fun loadCachedSession(
+        username: String,
+        apiError: String,
+        sessionBaseUrl: String? = null
+    ) {
+        val apiBaseUrl = sessionBaseUrl ?: activeCredentials?.apiBaseUrl ?: ApiConfigStore(
+            appContext
+        ).getApiBaseUrl()
         if (apiBaseUrl == null) {
             mutableUiState.update { it.copy(isAuthenticating = false, isTicketsLoading = false) }
             return
@@ -747,6 +921,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadTickets(credentials: ZammadCredentials, isRefreshing: Boolean = false) {
         ticketLoadJob?.cancel()
+        ticketCustomerNamesJob?.cancel()
         ticketLoadJob = viewModelScope.launch {
             mutableUiState.update {
                 it.copy(isTicketsLoading = true, isTicketsRefreshing = isRefreshing)
@@ -777,6 +952,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         mutableUiState.update { it.copy(tickets = sortedTickets) }
                         cacheTickets(sortedTickets)
+                        ticketCustomerNamesJob = viewModelScope.launch {
+                            loadTicketCustomerNames(credentials, api, sortedTickets)
+                        }
                     }
 
                     is ApiResult.Failure -> loadCachedTickets(ticketResult.error.message)
@@ -802,7 +980,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun loadCachedTickets(apiError: String) {
         val userId = mutableUiState.value.currentUser?.id ?: return
         val apiBaseUrl = activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl()
-            ?: throw IllegalStateException("Configure the API base URL before reading cached tickets.")
+        ?: throw IllegalStateException("Configure the API base URL before reading cached tickets.")
         try {
             val (tickets, lookups) = withContext(Dispatchers.IO) {
                 val cache = TicketCacheStore(appContext)
@@ -835,7 +1013,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun cacheUser(username: String, user: ZammadUser) {
-        val apiBaseUrl = activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl() ?: return
+        val apiBaseUrl =
+            activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl() ?: return
         try {
             withContext(Dispatchers.IO) {
                 TicketCacheStore(appContext).saveUser(apiBaseUrl, username, user)
@@ -855,7 +1034,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun cacheTickets(tickets: List<ZammadTicket>) {
         val userId = mutableUiState.value.currentUser?.id ?: return
-        val apiBaseUrl = activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl() ?: return
+        val apiBaseUrl =
+            activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl() ?: return
         try {
             withContext(Dispatchers.IO) {
                 TicketCacheStore(appContext).saveTickets(apiBaseUrl, userId, tickets)
@@ -879,7 +1059,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         priorities: List<ZammadTicketPriority>,
     ) {
         val userId = mutableUiState.value.currentUser?.id ?: return
-        val apiBaseUrl = activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl() ?: return
+        val apiBaseUrl =
+            activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl() ?: return
         try {
             withContext(Dispatchers.IO) {
                 val cache = TicketCacheStore(appContext)
@@ -909,7 +1090,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun readCachedLookups(): CachedTicketLookups? {
         val userId = mutableUiState.value.currentUser?.id ?: return null
-        val apiBaseUrl = activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl() ?: return null
+        val apiBaseUrl = activeCredentials?.apiBaseUrl ?: ApiConfigStore(appContext).getApiBaseUrl()
+        ?: return null
         return try {
             withContext(Dispatchers.IO) {
                 TicketCacheStore(appContext).loadLookups(apiBaseUrl, userId)

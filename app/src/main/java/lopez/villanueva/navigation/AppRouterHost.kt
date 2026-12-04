@@ -48,6 +48,7 @@ fun AppRouterHost(
     isLoginLoading: Boolean,
     currentUser: ZammadUser?,
     tickets: List<ZammadTicket>,
+    ticketCustomerNames: Map<Long, String>,
     selectedTicket: ZammadTicket?,
     ticketArticles: List<ZammadTicketArticle>,
     isTicketDetailLoading: Boolean,
@@ -99,6 +100,9 @@ fun AppRouterHost(
             TicketsScreen(
                 onCreateTicket = { router.navigate(AppRoute.CreateTicket) },
                 tickets = tickets,
+                currentUserId = currentUser?.id,
+                isAssignableAgent = currentUser?.groupIds?.values?.any { it.isNotEmpty() } == true,
+                ticketCustomerNames = ticketCustomerNames,
                 stateNames = stateNames,
                 priorityNames = priorityNames,
                 isLoading = areTicketsLoading,
@@ -107,7 +111,10 @@ fun AppRouterHost(
         }
 
         AppRoute.Profile -> AppShell(router = router, route = route) {
-            ProfileScreen(onOpenSettings = { router.navigate(AppRoute.Settings) })
+            ProfileScreen(
+                currentUser = currentUser,
+                onOpenSettings = { router.navigate(AppRoute.Settings) },
+            )
         }
 
         AppRoute.Settings -> SettingsScreen(
@@ -132,7 +139,6 @@ fun AppRouterHost(
             onSaved = { router.replace(route.returnRoute) },
         )
 
-        // TODO: Here
         AppRoute.CreateTicket -> CreateTicketScreen(
             onBack = { router.popBackStack() },
             onSubmit = onSubmitTicket,
