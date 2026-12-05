@@ -46,8 +46,12 @@ internal class ZammadTokenRevocationWorker(
                     withContext(Dispatchers.IO) { store.completeTokenRevocation(revocation) }
                     Result.success()
                 }
+
                 is ApiResult.Failure -> {
-                    Log.w(TAG, "Access-token revocation failed with HTTP ${result.error.statusCode}.")
+                    Log.w(
+                        TAG,
+                        "Access-token revocation failed with HTTP ${result.error.statusCode}."
+                    )
                     if (result.error.statusCode == null || result.error.statusCode >= 500 || result.error.statusCode == 429) {
                         Result.retry()
                     } else {
@@ -98,7 +102,8 @@ internal object ZammadTokenRevocationWork {
                     .build(),
             )
             .build()
-        val uniqueName = "$UNIQUE_WORK_PREFIX-${revocation.apiBaseUrl.hashCode()}-${revocation.tokenName}"
+        val uniqueName =
+            "$UNIQUE_WORK_PREFIX-${revocation.apiBaseUrl.hashCode()}-${revocation.tokenName}"
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(uniqueName, ExistingWorkPolicy.KEEP, request)
     }

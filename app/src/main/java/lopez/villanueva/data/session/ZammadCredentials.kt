@@ -3,9 +3,9 @@ package lopez.villanueva.data.session
 import android.content.Context
 import android.util.Base64
 import androidx.annotation.WorkerThread
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.IOException
 import java.nio.charset.StandardCharsets
@@ -47,9 +47,11 @@ data class ZammadCredentials(
         }
     }
 
-    fun bearerAuthorizationHeader(): String = "Bearer ${requireNotNull(accessToken) {
-        "A Zammad access token is required."
-    }}"
+    fun bearerAuthorizationHeader(): String = "Bearer ${
+        requireNotNull(accessToken) {
+            "A Zammad access token is required."
+        }
+    }"
 
     fun withAccessToken(
         token: String,
@@ -71,7 +73,8 @@ data class PendingZammadTokenRevocation(
     val accessToken: String,
     val tokenName: String,
 ) {
-    override fun toString(): String = "PendingZammadTokenRevocation(apiBaseUrl=REDACTED, accessToken=REDACTED, tokenName=REDACTED)"
+    override fun toString(): String =
+        "PendingZammadTokenRevocation(apiBaseUrl=REDACTED, accessToken=REDACTED, tokenName=REDACTED)"
 }
 
 object ZammadAccessTokenName {
@@ -116,7 +119,10 @@ class EncryptedZammadCredentialsStore(context: Context) {
     @Throws(IOException::class, GeneralSecurityException::class, SerializationException::class)
     fun enqueueTokenRevocation(revocation: PendingZammadTokenRevocation) {
         synchronized(PENDING_REVOCATION_LOCK) {
-            val pending = cache.get(PENDING_REVOCATIONS_KEY, ListSerializer(PendingZammadTokenRevocation.serializer()))
+            val pending = cache.get(
+                PENDING_REVOCATIONS_KEY,
+                ListSerializer(PendingZammadTokenRevocation.serializer())
+            )
                 .orEmpty()
             cache.put(
                 PENDING_REVOCATIONS_KEY,
@@ -128,19 +134,30 @@ class EncryptedZammadCredentialsStore(context: Context) {
 
     @WorkerThread
     @Throws(IOException::class, GeneralSecurityException::class, SerializationException::class)
-    fun pendingTokenRevocations(): List<PendingZammadTokenRevocation> = synchronized(PENDING_REVOCATION_LOCK) {
-        cache.get(PENDING_REVOCATIONS_KEY, ListSerializer(PendingZammadTokenRevocation.serializer())).orEmpty()
-    }
+    fun pendingTokenRevocations(): List<PendingZammadTokenRevocation> =
+        synchronized(PENDING_REVOCATION_LOCK) {
+            cache.get(
+                PENDING_REVOCATIONS_KEY,
+                ListSerializer(PendingZammadTokenRevocation.serializer())
+            ).orEmpty()
+        }
 
     @WorkerThread
     @Throws(IOException::class, GeneralSecurityException::class, SerializationException::class)
     fun completeTokenRevocation(revocation: PendingZammadTokenRevocation) {
         synchronized(PENDING_REVOCATION_LOCK) {
-            val remaining = cache.get(PENDING_REVOCATIONS_KEY, ListSerializer(PendingZammadTokenRevocation.serializer()))
+            val remaining = cache.get(
+                PENDING_REVOCATIONS_KEY,
+                ListSerializer(PendingZammadTokenRevocation.serializer())
+            )
                 .orEmpty()
                 .filterNot { it == revocation }
             if (remaining.isEmpty()) cache.remove(PENDING_REVOCATIONS_KEY)
-            else cache.put(PENDING_REVOCATIONS_KEY, remaining, ListSerializer(PendingZammadTokenRevocation.serializer()))
+            else cache.put(
+                PENDING_REVOCATIONS_KEY,
+                remaining,
+                ListSerializer(PendingZammadTokenRevocation.serializer())
+            )
         }
     }
 

@@ -1,6 +1,7 @@
 package lopez.villanueva.data.notifications
 
 import android.content.Context
+import androidx.core.content.edit
 import lopez.villanueva.data.api.ZammadTicket
 import lopez.villanueva.data.serialization.AppJson
 
@@ -37,7 +38,8 @@ internal object TicketChangeDetector {
 }
 
 internal class TicketUpdateSnapshotStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val preferences =
+        context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     fun load(): TicketUpdateSnapshot {
         val values = preferences.getString(SNAPSHOT_KEY, null)
@@ -53,10 +55,11 @@ internal class TicketUpdateSnapshotStore(context: Context) {
 
     fun save(snapshot: TicketUpdateSnapshot) {
         val values = snapshot.updatedAtById.mapKeys { (id, _) -> id.toString() }
-        preferences.edit()
-            .putString(SNAPSHOT_KEY, AppJson.format.encodeToString(values))
-            .putBoolean(INITIALIZED_KEY, snapshot.initialized)
-            .apply()
+        preferences.edit {
+            putString(SNAPSHOT_KEY, AppJson.format.encodeToString(values))
+            putBoolean(INITIALIZED_KEY, snapshot.initialized)
+            apply()
+        }
     }
 
     private companion object {

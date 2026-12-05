@@ -54,11 +54,27 @@ fun TicketListSkeleton(modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AppSkeletonBlock(Modifier.fillMaxWidth(0.35f).height(14.dp))
-                    AppSkeletonBlock(Modifier.fillMaxWidth(0.75f).height(20.dp))
+                    AppSkeletonBlock(
+                        Modifier
+                            .fillMaxWidth(0.35f)
+                            .height(14.dp)
+                    )
+                    AppSkeletonBlock(
+                        Modifier
+                            .fillMaxWidth(0.75f)
+                            .height(20.dp)
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppSkeletonBlock(Modifier.weight(0.8f).height(32.dp), CircleShape)
-                        AppSkeletonBlock(Modifier.weight(0.6f).height(32.dp), CircleShape)
+                        AppSkeletonBlock(
+                            Modifier
+                                .weight(0.8f)
+                                .height(32.dp), CircleShape
+                        )
+                        AppSkeletonBlock(
+                            Modifier
+                                .weight(0.6f)
+                                .height(32.dp), CircleShape
+                        )
                     }
                 }
             }
@@ -75,8 +91,16 @@ fun DashboardSkeleton(modifier: Modifier = Modifier) {
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        AppSkeletonBlock(Modifier.fillMaxWidth(0.55f).height(28.dp))
-        AppSkeletonBlock(Modifier.fillMaxWidth(0.8f).height(18.dp))
+        AppSkeletonBlock(
+            Modifier
+                .fillMaxWidth(0.55f)
+                .height(28.dp)
+        )
+        AppSkeletonBlock(
+            Modifier
+                .fillMaxWidth(0.8f)
+                .height(18.dp)
+        )
         repeat(2) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 repeat(2) {
@@ -91,14 +115,26 @@ fun DashboardSkeleton(modifier: Modifier = Modifier) {
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            AppSkeletonBlock(Modifier.fillMaxWidth(0.7f).height(16.dp))
-                            AppSkeletonBlock(Modifier.fillMaxWidth(0.4f).height(28.dp))
+                            AppSkeletonBlock(
+                                Modifier
+                                    .fillMaxWidth(0.7f)
+                                    .height(16.dp)
+                            )
+                            AppSkeletonBlock(
+                                Modifier
+                                    .fillMaxWidth(0.4f)
+                                    .height(28.dp)
+                            )
                         }
                     }
                 }
             }
         }
-        AppSkeletonBlock(Modifier.fillMaxWidth().height(52.dp), RoundedCornerShape(14.dp))
+        AppSkeletonBlock(
+            Modifier
+                .fillMaxWidth()
+                .height(52.dp), RoundedCornerShape(14.dp)
+        )
         repeat(3) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -111,8 +147,16 @@ fun DashboardSkeleton(modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AppSkeletonBlock(Modifier.fillMaxWidth(0.7f).height(18.dp))
-                    AppSkeletonBlock(Modifier.fillMaxWidth(0.4f).height(14.dp))
+                    AppSkeletonBlock(
+                        Modifier
+                            .fillMaxWidth(0.7f)
+                            .height(18.dp)
+                    )
+                    AppSkeletonBlock(
+                        Modifier
+                            .fillMaxWidth(0.4f)
+                            .height(14.dp)
+                    )
                 }
             }
         }

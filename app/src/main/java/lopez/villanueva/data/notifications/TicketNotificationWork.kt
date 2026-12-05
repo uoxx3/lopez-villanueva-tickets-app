@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -19,11 +20,10 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import android.util.Log
-import kotlinx.serialization.SerializationException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import lopez.villanueva.MainActivity
 import lopez.villanueva.R
 import lopez.villanueva.data.api.ApiConfigStore
@@ -54,13 +54,14 @@ class ZammadTicketNotificationWorker(
                 credentialsStore.load()
             } ?: return Result.success()
             val apiBaseUrl = storedCredentials.apiBaseUrl ?: ApiConfigStore(context).getApiBaseUrl()
-                ?: return Result.failure()
+            ?: return Result.failure()
             val credentials = if (!storedCredentials.accessToken.isNullOrBlank()) {
                 storedCredentials
             } else {
                 val legacyPassword = storedCredentials.legacyPassword
                     ?: return handleApiFailure(401)
-                val loginCredentials = ZammadLoginCredentials(storedCredentials.username, legacyPassword)
+                val loginCredentials =
+                    ZammadLoginCredentials(storedCredentials.username, legacyPassword)
                 val tokenName = ZammadAccessTokenName.create()
                 val tokenResult = ZammadApi(
                     context = context,
@@ -68,9 +69,14 @@ class ZammadTicketNotificationWorker(
                     authorizationHeaderProvider = loginCredentials::basicAuthorizationHeader,
                 ).createAccessTokenAwait(ZammadAccessTokenPolicy.appToken(tokenName))
                 when (tokenResult) {
-                    is ApiResult.Success -> storedCredentials.withAccessToken(tokenResult.data.token, tokenName, apiBaseUrl).also { session ->
+                    is ApiResult.Success -> storedCredentials.withAccessToken(
+                        tokenResult.data.token,
+                        tokenName,
+                        apiBaseUrl
+                    ).also { session ->
                         withContext(Dispatchers.IO) { credentialsStore.save(session) }
                     }
+
                     is ApiResult.Failure -> return handleApiFailure(tokenResult.error.statusCode)
                 }
             }
@@ -87,9 +93,15 @@ class ZammadTicketNotificationWorker(
                     val current = TicketChangeDetector.snapshot(result.data)
                     val changes = TicketChangeDetector.detect(previous, result.data)
                     snapshotStore.save(current)
-                    changes.forEach { change -> TicketNotificationCenter.postTicketChange(context, change) }
+                    changes.forEach { change ->
+                        TicketNotificationCenter.postTicketChange(
+                            context,
+                            change
+                        )
+                    }
                     Result.success()
                 }
+
                 is ApiResult.Failure -> handleApiFailure(result.error.statusCode)
             }
         } catch (cancelled: CancellationException) {
@@ -137,7 +149,8 @@ class ZammadTicketNotificationWorker(
 }
 
 internal class TicketNotificationSettings(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val preferences =
+        context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     fun isEnabled(): Boolean = preferences.getBoolean(ENABLED_KEY, false)
 
@@ -155,13 +168,14 @@ internal object TicketNotificationWork {
     private const val UNIQUE_WORK_NAME = "zammad_ticket_change_notifications"
 
     fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<ZammadTicketNotificationWorker>(15, TimeUnit.MINUTES)
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build(),
-            )
-            .build()
+        val request =
+            PeriodicWorkRequestBuilder<ZammadTicketNotificationWorker>(5, TimeUnit.MINUTES)
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build(),
+                )
+                .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
             ExistingPeriodicWorkPolicy.UPDATE,
@@ -179,12 +193,12 @@ internal object TicketNotificationCenter {
     private const val SESSION_EXPIRED_NOTIFICATION_ID = 0x5A4D
 
     fun canPost(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return false
-        }
-        return NotificationManagerCompat.from(context).areNotificationsEnabled()
+        return !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(context)
+            .areNotificationsEnabled()
     }
 
     fun postTicketChange(context: Context, change: TicketChange) {

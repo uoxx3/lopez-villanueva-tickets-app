@@ -11,10 +11,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.SerializationStrategy
-import lopez.villanueva.data.serialization.AppJson
 import kotlinx.serialization.json.Json
+import lopez.villanueva.data.serialization.AppJson
 import java.nio.charset.StandardCharsets
 
+@Suppress("unused")
 class ApiClient(
     context: Context,
     baseUrl: String = ApiConfigStore(context).getApiBaseUrl()

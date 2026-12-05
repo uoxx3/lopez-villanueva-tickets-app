@@ -1,19 +1,31 @@
 package lopez.villanueva.features.tickets
 
 import android.widget.TextView
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +56,9 @@ import lopez.villanueva.data.api.ZammadTicket
 import lopez.villanueva.data.api.ZammadTicketArticle
 import lopez.villanueva.data.api.ZammadTicketState
 import lopez.villanueva.data.api.ZammadUser
+import lopez.villanueva.data.colors.deterministicColorsFromText
+import java.text.DateFormat
+import java.text.SimpleDateFormat
 
 @Composable
 fun TicketDetailScreen(
@@ -68,7 +84,11 @@ fun TicketDetailScreen(
     }
 
     AppScreenLayout(
-        title = ticket?.number ?: stringResource(R.string.ticket_detail_title),
+        title = if (ticket?.number == null) {
+            stringResource(R.string.ticket_detail_title)
+        } else {
+            "#${ticket.number}"
+        },
         modifier = Modifier.imePadding(),
         navigationIcon = { AppBackButton(onClick = onBack) },
     ) {
@@ -124,45 +144,22 @@ fun TicketDetailScreen(
                     items(articles, key = ZammadTicketArticle::id) { article ->
                         ArticleMessage(
                             article = article,
-                            currentUser = currentUser,
+                            user = currentUser,
                             markwon = markwon,
                         )
                     }
                 }
             }
-            if (ticket != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    OutlinedTextField(
-                        value = reply,
-                        onValueChange = { reply = it },
-                        modifier = Modifier.weight(1f),
-                        enabled = !isSendingReply,
-                        placeholder = {
-                            Text(stringResource(R.string.ticket_detail_reply_placeholder))
-                        },
-                        maxLines = 4,
-                    )
-                    Button(
-                        onClick = {
-                            onSendReply(ticket.id, reply) { reply = "" }
-                        },
-                        enabled = reply.isNotBlank() && !isSendingReply,
-                    ) {
-                        Text(
-                            stringResource(
-                                if (isSendingReply) R.string.ticket_detail_sending
-                                else R.string.ticket_detail_send
-                            )
-                        )
-                    }
+
+            // Chat section
+            if (ticket != null) TicketChat(
+                reply = reply,
+                isSendingReply = isSendingReply,
+                onValueChange = { reply = it },
+                onSendReply = {
+                    onSendReply(ticket.id, reply) { reply = "" }
                 }
-            }
+            )
         }
     }
 }
@@ -231,8 +228,8 @@ private fun TicketInformationCard(
                         selectedState?.let { onUpdateState(ticket.id, it.name) }
                     },
                     enabled = selectedState != null &&
-                        selectedState.id != ticket.stateId &&
-                        !isUpdating,
+                            selectedState.id != ticket.stateId &&
+                            !isUpdating,
                 ) {
                     Text(
                         stringResource(
@@ -279,23 +276,23 @@ private fun TicketMetadata(label: String, value: String) {
 @Composable
 private fun ArticleMessage(
     article: ZammadTicketArticle,
-    currentUser: ZammadUser?,
+    user: ZammadUser?,
     markwon: Markwon,
 ) {
-    val isCurrentUser = article.createdById == currentUser?.id ||
-            (!currentUser?.email.isNullOrBlank() &&
-                    article.fromAddress.equals(currentUser.email, ignoreCase = true))
+    val isCurrentUser = article.createdById == user?.id ||
+            (!user?.email.isNullOrBlank() && article.fromAddress.equals(
+                user.email,
+                ignoreCase = true
+            ))
     val sender = article.fromAddress?.takeIf(String::isNotBlank)
         ?: article.sender?.takeIf(String::isNotBlank)
-        ?: article.createdById?.let {
-            stringResource(R.string.ticket_detail_user_id, it)
-        }
+        ?: article.createdById?.let { stringResource(R.string.ticket_detail_user_id, it) }
         ?: stringResource(R.string.ticket_detail_unknown_sender)
-    val containerColor = if (isCurrentUser) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    val chatColors = deterministicColorsFromText(
+        seed = sender,
+        isDarkTheme = isSystemInDarkTheme()
+    )
+
     val contentColor = if (isCurrentUser) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {
@@ -311,13 +308,20 @@ private fun ArticleMessage(
         Card(
             modifier = Modifier.fillMaxWidth(0.9f),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = containerColor),
+            colors = CardDefaults.cardColors(
+                containerColor = chatColors.container,
+                contentColor = chatColors.content
+            ),
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(sender, fontWeight = FontWeight.SemiBold, color = contentColor)
+                Text(
+                    text = sender,
+                    fontWeight = FontWeight.SemiBold,
+                    color = chatColors.content
+                )
                 if (article.internal == true) {
                     Text(
                         stringResource(R.string.ticket_detail_internal_note),
@@ -326,19 +330,23 @@ private fun ArticleMessage(
                     )
                 }
                 article.subject?.takeIf(String::isNotBlank)?.let {
-                    Text(it, fontWeight = FontWeight.Medium, color = contentColor)
+                    Text(
+                        text = it,
+                        fontWeight = FontWeight.Medium,
+                        color = chatColors.content
+                    )
                 }
                 val body = article.body?.takeIf(String::isNotBlank)
                 if (body == null) {
                     Text(
-                        stringResource(R.string.ticket_detail_message_empty),
-                        color = contentColor,
+                        text = stringResource(R.string.ticket_detail_message_empty),
+                        color = chatColors.content
                     )
                 } else {
                     FormattedArticleBody(
                         markwon = markwon,
                         body = body,
-                        color = contentColor,
+                        color = chatColors.content
                     )
                 }
                 article.attachments.forEach { attachment ->
@@ -346,17 +354,22 @@ private fun ArticleMessage(
                         Text(
                             text = stringResource(R.string.ticket_detail_attachment, it),
                             style = MaterialTheme.typography.labelMedium,
-                            color = contentColor,
+                            color = chatColors.content
                         )
                     }
                 }
 
                 article.createdAt?.takeIf(String::isNotBlank)?.let {
+                    val localDate = DateFormat
+                        .getInstance()
+                        .parse(it)
+                    val dateFormat = SimpleDateFormat("MMM d, yyyy · HH:mm")
+
                     Text(
-                        text = it,
+                        text = dateFormat.format(localDate),
                         modifier = Modifier.align(Alignment.End),
                         style = MaterialTheme.typography.labelSmall,
-                        color = contentColor.copy(alpha = 0.7f),
+                        color = chatColors.content.copy(alpha = 0.7f),
                     )
                 }
             }
@@ -384,4 +397,79 @@ private fun FormattedArticleBody(
             markwon.setMarkdown(textView, body)
         },
     )
+}
+
+@Composable
+private fun TicketChat(
+    reply: String,
+    isSendingReply: Boolean,
+    onValueChange: (String) -> Unit,
+    onSendReply: () -> Unit
+) {
+    var originalHeight by remember { mutableStateOf<Int?>(null) }
+    var isExpanded by remember { mutableStateOf(false) }
+
+    val targetRadius = (if (isExpanded) 10 else 40).dp
+    val animatedRadius by animateDpAsState(
+        targetValue = targetRadius,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "sharedCornerRadius"
+    )
+    val dynamicShape = RoundedCornerShape(animatedRadius)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(18.dp)
+    ) {
+        // Chat Input
+        OutlinedTextField(
+            value = reply,
+            onValueChange = onValueChange,
+            enabled = !isSendingReply,
+            maxLines = 4,
+            shape = dynamicShape,
+            placeholder = {
+                Text(stringResource(R.string.ticket_detail_reply_placeholder))
+            },
+            trailingIcon = {
+                Spacer(modifier = Modifier.width(48.dp))
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { size ->
+                    if (originalHeight == null) {
+                        originalHeight = size.height
+                    }
+
+                    isExpanded = originalHeight?.let { size.height != it } ?: false
+                }
+        )
+
+        // Send Button
+        Button(
+            onClick = onSendReply,
+            enabled = reply.isNotBlank() && !isSendingReply,
+            shape = dynamicShape,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 6.dp, bottom = 6.dp)
+                .size(44.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Send,
+                contentDescription = stringResource(
+                    if (isSendingReply) {
+                        R.string.ticket_detail_sending
+                    } else {
+                        R.string.ticket_detail_send
+                    }
+                )
+            )
+        }
+    }
 }

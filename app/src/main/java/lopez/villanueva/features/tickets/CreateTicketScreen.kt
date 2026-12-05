@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import lopez.villanueva.R
 import lopez.villanueva.components.AppBackButton
@@ -35,18 +36,19 @@ import lopez.villanueva.data.api.ZammadTicketPriority
 import lopez.villanueva.data.api.ZammadTicketState
 import lopez.villanueva.data.api.ZammadUser
 
+@Preview(group = "Screen")
 @Composable
 fun CreateTicketScreen(
-    onBack: () -> Unit,
-    onSubmit: (ZammadTicketCreateRequest) -> Unit,
-    currentUser: ZammadUser?,
-    groups: List<ZammadGroup>,
-    priorities: List<ZammadTicketPriority>,
-    states: List<ZammadTicketState>,
-    isLoadingOptions: Boolean,
-    isRefreshingOptions: Boolean,
-    onRefreshOptions: () -> Unit,
-    isCreating: Boolean,
+    onBack: () -> Unit = {},
+    onSubmit: (ZammadTicketCreateRequest) -> Unit = {},
+    currentUser: ZammadUser? = null,
+    groups: List<ZammadGroup> = emptyList(),
+    priorities: List<ZammadTicketPriority> = emptyList(),
+    states: List<ZammadTicketState> = emptyList(),
+    isLoadingOptions: Boolean = false,
+    isRefreshingOptions: Boolean = false,
+    onRefreshOptions: () -> Unit = {},
+    isCreating: Boolean = false,
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var subject by rememberSaveable { mutableStateOf("") }

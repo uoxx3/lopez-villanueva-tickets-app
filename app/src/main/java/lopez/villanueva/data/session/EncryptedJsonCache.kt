@@ -4,17 +4,11 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
-import android.util.Log
 import androidx.annotation.WorkerThread
-import androidx.collection.emptyObjectList
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.SerializationStrategy
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.encodeToJsonElement
 import lopez.villanueva.data.serialization.AppJson
 import java.io.File
 import java.io.FileNotFoundException
@@ -28,6 +22,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Encrypted storage for arbitrary kotlinx-serialization models and JSON values. */
+@Suppress("unused")
 class EncryptedJsonCache(context: Context) {
     private val cacheDirectory = File(context.applicationContext.filesDir, CACHE_DIRECTORY)
 
@@ -37,7 +32,7 @@ class EncryptedJsonCache(context: Context) {
         }
     }
 
-    /** Stores any model supported by the supplied kotlinx.serialization serializer. */
+    /** Stores any model supported by the supplied `kotlinx.serialization` serializer. */
     @WorkerThread
     @Throws(IOException::class, GeneralSecurityException::class, SerializationException::class)
     fun <T> put(
@@ -85,7 +80,10 @@ class EncryptedJsonCache(context: Context) {
         }
 
         val plaintext = decrypt(encrypted)
-        val entry = AppJson.format.decodeFromString(CacheEntry.serializer(), plaintext.toString(Charsets.UTF_8))
+        val entry = AppJson.format.decodeFromString(
+            CacheEntry.serializer(),
+            plaintext.toString(Charsets.UTF_8)
+        )
         check(entry.key == key) { "Encrypted cache key verification failed." }
         if (entry.expiresAtEpochMillis?.let { it <= System.currentTimeMillis() } == true) {
             AtomicFile(file).delete()

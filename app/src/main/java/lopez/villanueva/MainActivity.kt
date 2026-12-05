@@ -5,32 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import lopez.villanueva.components.AppSnackbarHost
 import lopez.villanueva.data.api.ApiConfigStore
+import lopez.villanueva.features.StartupSplashScreen
 import lopez.villanueva.navigation.AppRoute
 import lopez.villanueva.navigation.AppRouter
 import lopez.villanueva.navigation.AppRouterHost
@@ -45,42 +29,6 @@ class MainActivity : ComponentActivity() {
             MyApplicationTheme(dynamicColor = false) {
                 App()
             }
-        }
-    }
-}
-
-@Composable
-private fun StartupSplashScreen() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "T",
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Text(
-                text = stringResource(R.string.startup_loading),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -156,7 +104,14 @@ private fun AppContent() {
         onRefreshCreateOptions = viewModel::refreshCreateOptions,
         isCreatingTicket = uiState.isCreatingTicket,
         onSubmitTicket = { request ->
-            viewModel.createTicket(request) { router.popBackStack() }
+            viewModel.createTicket(request) { ticket ->
+                router.popBackStack()
+                router.navigate(
+                    AppRoute.TicketDetail(
+                        ticketId = ticket.id
+                    )
+                )
+            }
         },
         notificationsEnabled = uiState.notificationsEnabled,
         onNotificationsChanged = viewModel::setNotificationsEnabled,

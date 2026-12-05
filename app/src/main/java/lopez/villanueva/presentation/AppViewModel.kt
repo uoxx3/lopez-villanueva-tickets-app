@@ -2,6 +2,7 @@ package lopez.villanueva.presentation
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -282,13 +283,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDashboardStateIds(stateIds: Set<Long>) {
         activeCredentials?.apiBaseUrl?.let { apiBaseUrl ->
-            dashboardPreferences.edit()
-                .putStringSet(
+            dashboardPreferences.edit {
+                putStringSet(
                     dashboardStateIdsKey(apiBaseUrl),
                     stateIds.map(Long::toString).toSet()
                 )
-                .apply()
+
+                apply()
+            }
         }
+
         mutableUiState.update { it.copy(dashboardStateIds = stateIds) }
     }
 
@@ -413,7 +417,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         loadTickets(credentials, isRefreshing = true)
     }
 
-    fun createTicket(request: ZammadTicketCreateRequest, onCreated: () -> Unit) {
+    fun createTicket(request: ZammadTicketCreateRequest, onCreated: (ZammadTicket) -> Unit) {
         val credentials = activeCredentials ?: return
         if (mutableUiState.value.isCreatingTicket) return
         mutableUiState.update { it.copy(isCreatingTicket = true) }
@@ -438,7 +442,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             R.string.ticket_create_success,
                             result.data.number ?: result.data.id.toString(),
                         )
-                        onCreated()
+                        onCreated(result.data)
                     }
 
                     is ApiResult.Failure -> AppSnackbar.show(
@@ -494,8 +498,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 when (articlesResult) {
-                    is ApiResult.Success -> mutableUiState.update {
-                        it.copy(
+                    is ApiResult.Success -> mutableUiState.update { state ->
+                        state.copy(
                             ticketArticles = articlesResult.data.sortedBy {
                                 it.createdAt.orEmpty()
                             },

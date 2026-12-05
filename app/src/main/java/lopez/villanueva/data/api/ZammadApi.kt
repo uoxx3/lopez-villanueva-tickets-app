@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import lopez.villanueva.data.serialization.AppJson
 
+@Suppress("unused")
 class ZammadApi(
     context: Context,
     accessTokenProvider: () -> String? = { null },
@@ -17,7 +18,7 @@ class ZammadApi(
     private val client = ApiClient(
         context = context,
         baseUrl = baseUrl ?: ApiConfigStore(context).getApiBaseUrl()
-            ?: error("Configure the API base URL before creating the API client."),
+        ?: error("Configure the API base URL before creating the API client."),
         accessTokenProvider = accessTokenProvider,
         authorizationHeaderProvider = authorizationHeaderProvider,
     )
@@ -131,6 +132,7 @@ class ZammadApi(
                     if (result.data.size < perPage) return ApiResult.Success(allTickets)
                     page++
                 }
+
                 is ApiResult.Failure -> return result
             }
         }
@@ -149,10 +151,11 @@ class ZammadApi(
         responseSerializer = ListSerializer(ZammadGroup.serializer()),
     )
 
-    suspend fun listTicketPrioritiesAwait(): ApiResult<List<ZammadTicketPriority>> = client.getAwait(
-        endpoint = ZammadRoutes.TICKET_PRIORITIES,
-        responseSerializer = ListSerializer(ZammadTicketPriority.serializer()),
-    )
+    suspend fun listTicketPrioritiesAwait(): ApiResult<List<ZammadTicketPriority>> =
+        client.getAwait(
+            endpoint = ZammadRoutes.TICKET_PRIORITIES,
+            responseSerializer = ListSerializer(ZammadTicketPriority.serializer()),
+        )
 
     suspend fun listTicketStatesAwait(): ApiResult<List<ZammadTicketState>> = client.getAwait(
         endpoint = ZammadRoutes.TICKET_STATES,

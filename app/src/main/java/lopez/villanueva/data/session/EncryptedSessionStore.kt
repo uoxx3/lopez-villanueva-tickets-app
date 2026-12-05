@@ -7,6 +7,7 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 
 /** Typed convenience wrapper for the current authenticated session. */
+@Suppress("unused")
 class EncryptedSessionStore(context: Context) {
     private val cache = EncryptedJsonCache(context)
 
