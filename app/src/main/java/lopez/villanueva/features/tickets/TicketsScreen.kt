@@ -159,7 +159,7 @@ fun TicketsScreen(
             }
         },
     ) {
-        if (isAssignableAgent) {
+        if (true) {
             val scopes = listOf(
                 TicketListScope.CreatedByMe,
                 TicketListScope.AssignedToMe,

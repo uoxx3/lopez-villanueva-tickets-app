@@ -102,13 +102,13 @@ private fun semanticColorsFromText(
         "closed", "cerrado", "cerrada", "solved", "resuelto", "resuelta",
         "total", "totales", "total tickets",
     )
-    val hue = when (normalized) {
+    val hue: Number = when (normalized) {
         "new", "nuevo", "nueva" -> 200f
         "open", "abierto", "abierta" -> 145f
-        "in progress", "en progreso", "en curso" -> 38f
+        "in progress", "en progreso", "en curso" -> 300f
         "pending", "pendiente" -> 28f
-        "closed", "cerrado", "cerrada", "solved", "resuelto", "resuelta",
-        "total", "totales", "total tickets" -> 220f
+        "closed", "cerrado", "cerrada", "solved", "resuelto", "resuelta", "total tickets", "completado" -> 220f
+        "total" -> 100f
 
         "low", "baja", "bajo" -> 195f
         "normal", "medium", "media", "medio" -> 215f
@@ -133,13 +133,21 @@ private fun semanticColorsFromText(
 
     return if (isDarkTheme) {
         DeterministicColors(
-            container = Color.hsl(hue, if (tonal) 0.48f else 0.56f, if (tonal) 0.24f else 0.30f),
-            content = Color.hsl(hue, 0.72f, if (tonal) 0.82f else 0.86f),
+            container = Color.hsl(
+                hue.toFloat(),
+                if (tonal) 0.48f else 0.56f,
+                if (tonal) 0.24f else 0.30f
+            ),
+            content = Color.hsl(hue.toFloat(), 0.72f, if (tonal) 0.82f else 0.86f),
         )
     } else {
         DeterministicColors(
-            container = Color.hsl(hue, if (tonal) 0.68f else 0.58f, if (tonal) 0.89f else 0.78f),
-            content = Color.hsl(hue, 0.72f, if (tonal) 0.25f else 0.20f),
+            container = Color.hsl(
+                hue.toFloat(),
+                if (tonal) 0.68f else 0.58f,
+                if (tonal) 0.89f else 0.78f
+            ),
+            content = Color.hsl(hue.toFloat(), 0.72f, if (tonal) 0.25f else 0.20f),
         )
     }
 }

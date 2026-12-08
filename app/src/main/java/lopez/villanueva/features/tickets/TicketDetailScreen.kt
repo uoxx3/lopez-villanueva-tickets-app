@@ -57,8 +57,7 @@ import lopez.villanueva.data.api.ZammadTicketArticle
 import lopez.villanueva.data.api.ZammadTicketState
 import lopez.villanueva.data.api.ZammadUser
 import lopez.villanueva.data.colors.deterministicColorsFromText
-import java.text.DateFormat
-import java.text.SimpleDateFormat
+import lopez.villanueva.extensions.formatDateIsoUtc
 
 @Composable
 fun TicketDetailScreen(
@@ -293,12 +292,6 @@ private fun ArticleMessage(
         isDarkTheme = isSystemInDarkTheme()
     )
 
-    val contentColor = if (isCurrentUser) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -360,13 +353,8 @@ private fun ArticleMessage(
                 }
 
                 article.createdAt?.takeIf(String::isNotBlank)?.let {
-                    val localDate = DateFormat
-                        .getInstance()
-                        .parse(it)
-                    val dateFormat = SimpleDateFormat("MMM d, yyyy · HH:mm")
-
                     Text(
-                        text = dateFormat.format(localDate),
+                        text = formatDateIsoUtc(it, "dd/MMM/yyyy ‣ hh:mm a"),
                         modifier = Modifier.align(Alignment.End),
                         style = MaterialTheme.typography.labelSmall,
                         color = chatColors.content.copy(alpha = 0.7f),

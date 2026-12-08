@@ -48,6 +48,7 @@ import lopez.villanueva.data.session.PendingZammadTokenRevocation
 import lopez.villanueva.data.session.ZammadAccessTokenName
 import lopez.villanueva.data.session.ZammadCredentials
 import lopez.villanueva.data.session.ZammadLoginCredentials
+import lopez.villanueva.extensions.toHtmlFromMarkdown
 import java.io.IOException
 import java.security.GeneralSecurityException
 
@@ -592,8 +593,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val result = zammadApi(credentials).createTicketArticleAwait(
                         ZammadArticleCreateRequest(
                             ticketId = ticketId,
-                            body = body.trim(),
-                            contentType = "text/plain",
+                            body = body.trim().toHtmlFromMarkdown(),
+                            contentType = "text/html",
                             type = "note",
                             sender = "Agent",
                             internal = false,
